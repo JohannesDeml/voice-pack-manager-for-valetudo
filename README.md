@@ -106,7 +106,7 @@ voice-pack-manager pack de/ my-pack.pkg    # pack all .wav files of a folder
 | Storage | Plain folders of WAV files plus a small `pack.json` per pack | Easy to back up, inspect and fix by hand; no database |
 | Official packs | The catalog the Roborock app uses (JSON on Xiaomi's file server) | Lists every voice with its pack file and MD5 checksum; downloads are checked against it |
 | Robot | Valetudo REST API (`VoicePackManagementCapability`) | Starts the install and reports its progress |
-| App life cycle | Each open tab keeps a server-sent event stream open | The app knows when its last tab closed and quits by itself; no tray icon or native code needed |
+| App life cycle | Each open tab sends a heartbeat and says goodbye when it closes | The app knows when its last tab closed and quits by itself; no tray icon or native code needed |
 
 ## Development
 

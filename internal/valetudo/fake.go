@@ -27,6 +27,12 @@ type Fake struct {
 	NoVoicePacks bool
 	// Step is how long each pretend progress step takes (default 300 ms).
 	Step time.Duration
+	// StatusDelay is how long after an install request the status still
+	// shows the previous state, as on real robots.
+	StatusDelay time.Duration
+	// StayAt100 leaves the status at "installing 100 %" after an install
+	// instead of going back to idle, as some robots may.
+	StayAt100 bool
 	Log  *slog.Logger
 
 	mu        sync.Mutex
@@ -123,14 +129,28 @@ func (f *Fake) install(w http.ResponseWriter, r *http.Request) {
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if t := f.status.Operation.Type; t == Downloading || t == Installing {
+	if op := f.status.Operation; op.Type == Downloading || op.Type == Installing && (op.Progress == nil || *op.Progress < 100) {
 		http.Error(w, "busy", http.StatusInternalServerError)
 		return
 	}
-	f.setStatus(Downloading, 0)
 	f.logf("fake robot: downloading voice pack from %s", body.URL)
-	go f.run(body.URL, body.Language, body.Hash)
+	go func() {
+		if f.StatusDelay > 0 {
+			time.Sleep(f.StatusDelay)
+		}
+		f.mu.Lock()
+		f.setStatus(Downloading, 0)
+		f.mu.Unlock()
+		f.run(body.URL, body.Language, body.Hash)
+	}()
 	w.Write([]byte("OK"))
+}
+
+// SetStatus sets what the robot reports, like a failed earlier install.
+func (f *Fake) SetStatus(t OperationType, progress float64) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.setStatus(t, progress)
 }
 
 // setStatus must be called with f.mu held.
@@ -192,7 +212,11 @@ func (f *Fake) run(url, language, hash string) {
 		time.Sleep(step)
 	}
 	f.mu.Lock()
-	f.setStatus(Idle, 0)
+	if f.StayAt100 {
+		f.setStatus(Installing, 100)
+	} else {
+		f.setStatus(Idle, 0)
+	}
 	f.status.CurrentLanguage = strings.ToUpper(or(language, "VA"))
 	f.installed = append(f.installed, result)
 	f.mu.Unlock()

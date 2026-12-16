@@ -1,81 +1,70 @@
 package api
 
 import (
-	"bufio"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"testing"
 	"time"
 
 	"github.com/johannesdeml/voice-pack-manager-for-valetudo/internal/library"
 )
 
-func TestPresenceAndQuit(t *testing.T) {
+func TestPresence(t *testing.T) {
 	lib, err := library.Open(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	presence := NewPresence()
-	quit := make(chan struct{})
-	srv := httptest.NewServer((&Server{Library: lib, Presence: presence, Quit: func() { close(quit) }}).Handler())
-	defer srv.Close()
+	p := NewPresence()
+	clock := time.Now()
+	p.now = func() time.Time { return clock }
+	h := (&Server{Library: lib, Presence: p}).Handler()
 
-	if presence.Idle() <= 0 {
-		t.Fatal("not idle without tabs")
+	if p.Seen() || p.Tabs() != 0 {
+		t.Fatal("tabs before any heartbeat")
 	}
-	// A tab opens the event stream; srv.URL is 127.0.0.1, which counts as
-	// localhost.
-	res, err := http.Get(srv.URL + "/api/events")
+	for _, tab := range []string{"tab-aaaaaaaa", "tab-bbbbbbbb"} {
+		if rec := do(t, h, "POST", "/api/heartbeat?tab="+tab, nil); rec.Code != http.StatusNoContent {
+			t.Fatalf("heartbeat: %d", rec.Code)
+		}
+	}
+	if p.Tabs() != 2 || p.Idle() != 0 || !p.Seen() {
+		t.Fatalf("tabs %d idle %v", p.Tabs(), p.Idle())
+	}
+	if rec := do(t, h, "POST", "/api/heartbeat?tab=../x", nil); rec.Code != http.StatusBadRequest {
+		t.Fatalf("bad tab id: %d", rec.Code)
+	}
+
+	// One tab closes properly, the other goes quiet (crashed browser).
+	do(t, h, "POST", "/api/bye?tab=tab-aaaaaaaa", nil)
+	clock = clock.Add(time.Minute)
+	if p.Tabs() != 1 || p.Idle() != 0 {
+		t.Fatalf("after bye: tabs %d idle %v", p.Tabs(), p.Idle())
+	}
+	clock = clock.Add(TabTimeout) // 1 minute past the quiet tab's timeout
+	if p.Tabs() != 0 || p.Idle() != time.Minute {
+		t.Fatalf("after timeout: tabs %d idle %v", p.Tabs(), p.Idle())
+	}
+}
+
+func TestQuit(t *testing.T) {
+	lib, err := library.Open(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer res.Body.Close()
-	events := bufio.NewReader(res.Body)
-	readEvent := func() string {
-		for {
-			line, err := events.ReadString('\n')
-			if err != nil {
-				t.Fatalf("reading events: %v", err)
-			}
-			if name, ok := strings.CutPrefix(strings.TrimSpace(line), "event: "); ok {
-				return name
-			}
-		}
-	}
-	if e := readEvent(); e != "hello" {
-		t.Fatalf("first event %q", e)
-	}
-	if presence.Tabs() != 1 || presence.Idle() != 0 {
-		t.Fatalf("tabs %d idle %v", presence.Tabs(), presence.Idle())
-	}
-
-	req, _ := http.NewRequest("POST", srv.URL+"/api/quit", nil)
-	req.Header.Set("Origin", srv.URL)
-	qres, err := http.DefaultClient.Do(req)
-	if err != nil || qres.StatusCode != http.StatusNoContent {
-		t.Fatalf("quit: %v %v", qres.Status, err)
-	}
-	if e := readEvent(); e != "quit" {
-		t.Fatalf("event after quit %q", e)
+	quit := make(chan struct{})
+	h := (&Server{Library: lib, Quit: func() { close(quit) }}).Handler()
+	if rec := do(t, h, "POST", "/api/quit", nil); rec.Code != http.StatusNoContent {
+		t.Fatalf("quit: %d", rec.Code)
 	}
 	select {
 	case <-quit:
 	case <-time.After(2 * time.Second):
 		t.Fatal("Quit was not called")
 	}
-	res.Body.Close()
-	deadline := time.Now().Add(2 * time.Second)
-	for presence.Tabs() != 0 && time.Now().Before(deadline) {
-		time.Sleep(10 * time.Millisecond)
-	}
-	if presence.Tabs() != 0 {
-		t.Fatal("tab still counted after its stream closed")
-	}
 }
 
 func TestQuitFromOtherSiteRefused(t *testing.T) {
-	h := (&Server{Library: nil, Quit: func() { t.Fatal("quit by another site") }}).Handler()
+	h := (&Server{Quit: func() { t.Fatal("quit by another site") }}).Handler()
 	req := httptest.NewRequest("POST", "http://localhost:8737/api/quit", nil)
 	req.Header.Set("Origin", "https://evil.example")
 	rec := httptest.NewRecorder()

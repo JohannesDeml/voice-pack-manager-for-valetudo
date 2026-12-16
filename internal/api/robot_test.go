@@ -61,6 +61,13 @@ func TestRobotSettingsCheckAndInstall(t *testing.T) {
 	if rec := do(t, h, "POST", "/api/robot/check", nil); rec.Code != http.StatusOK {
 		t.Fatalf("check with saved settings: %d %s", rec.Code, rec.Body)
 	}
+	// The saved password is not sent to another address.
+	if rec := do(t, h, "POST", "/api/robot/check", []byte(`{"address":"127.0.0.1:1","username":"admin"}`)); rec.Code != http.StatusBadGateway {
+		t.Fatalf("check other address: %d", rec.Code)
+	}
+	if got := (robotSettingsInput{Address: "10.0.0.9", Username: "admin"}).apply(robot.Settings{Address: robotSrv.URL, Password: "pw"}); got.Password != "" {
+		t.Fatalf("password reused for another address: %+v", got)
+	}
 	if rec := do(t, h, "POST", "/api/robot/locate", nil); rec.Code != http.StatusNoContent || fake.Located() != 1 {
 		t.Fatalf("locate: %d", rec.Code)
 	}

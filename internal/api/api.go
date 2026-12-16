@@ -44,7 +44,7 @@ type Server struct {
 	Catalog *catalog.Client
 	// Robot installs packs on the robot; nil turns that off.
 	Robot *robot.Installer
-	// Presence tracks the open tabs (GET /api/events); nil turns that off.
+	// Presence tracks the open tabs (POST /api/heartbeat); nil turns that off.
 	Presence *Presence
 	// Quit closes the app (POST /api/quit); nil turns that off.
 	Quit func()
@@ -58,7 +58,8 @@ const AppID = "voice-pack-manager"
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/info", s.info)
-	mux.HandleFunc("GET /api/events", s.events)
+	mux.HandleFunc("POST /api/heartbeat", s.heartbeat)
+	mux.HandleFunc("POST /api/bye", s.bye)
 	mux.HandleFunc("POST /api/quit", s.quit)
 	mux.HandleFunc("GET /api/packs", s.listPacks)
 	mux.HandleFunc("POST /api/packs/import", s.importPack)

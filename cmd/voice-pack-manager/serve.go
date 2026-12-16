@@ -147,10 +147,13 @@ func serve(args []string) error {
 		Handler:           srv.Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
+	// Serve returns as soon as Shutdown starts; wait for it to finish, so
+	// answers being sent (like the one to "quit") still get out.
+	shutDown := make(chan struct{})
 	go func() {
+		defer close(shutDown)
 		<-ctx.Done()
 		log.Info("quitting")
-		presence.Quit() // ends the tabs' event streams
 		shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		server.Shutdown(shutdown)
@@ -171,6 +174,7 @@ func serve(args []string) error {
 	if err := server.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}
+	<-shutDown
 	return nil
 }
 

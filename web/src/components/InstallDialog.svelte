@@ -36,7 +36,20 @@
     });
   });
 
+  // Another pack's install, shown while it ran, has ended: carry on with
+  // this pack.
+  $effect(() => {
+    if (view === 'progress' && !job) untrack(check);
+  });
+
   async function check() {
+    if (!robot.settings) {
+      try {
+        robot.settings = await api.robot();
+      } catch {
+        // shown by the check below
+      }
+    }
     if (!robot.settings?.address) {
       view = 'setup';
       return;

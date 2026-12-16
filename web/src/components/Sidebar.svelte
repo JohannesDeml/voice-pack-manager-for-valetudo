@@ -2,7 +2,7 @@
   import Icon from './Icon.svelte';
   import ConfirmDialog from './ConfirmDialog.svelte';
   import { quit } from '../lib/lifecycle.svelte';
-  import { active, robot } from '../lib/robot.svelte';
+  import { active, robot, showInstall } from '../lib/robot.svelte';
   import { href, library, router, toastError } from '../lib/state.svelte';
 
   let confirmQuit = $state(false);
@@ -48,7 +48,7 @@
       <Icon name="settings" size={16} />
     </button>
     {#if running}
-      <button class="install-status" onclick={() => (robot.dialogPack = library.packs.find((p) => p.kind === running.pack.kind && p.slug === running.pack.slug) ?? null)}>
+      <button class="install-status" onclick={() => showInstall(running, library.packs)}>
         <span class="spinner" aria-hidden="true"></span>
         Installing “{running.packName}”…
       </button>

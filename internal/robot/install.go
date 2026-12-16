@@ -79,6 +79,9 @@ type Installer struct {
 	WaitForFetch time.Duration
 	// Timeout limits a whole install (default 10 minutes).
 	Timeout time.Duration
+	// Settle is how long after the request a status left over from before
+	// is ignored (default 5 s).
+	Settle time.Duration
 
 	mu  sync.Mutex
 	job *Job
@@ -208,7 +211,9 @@ func (in *Installer) install(ctx context.Context, p *library.Pack, client *valet
 	if err != nil {
 		return err
 	}
-	if t := status.Operation.Type; t == valetudo.Downloading || t == valetudo.Installing {
+	// Some robots stay at "installing 100 %" after an install; that isn't
+	// busy.
+	if busy(status) {
 		return failure{"The robot is busy installing another voice pack.", "Wait a minute and try again."}
 	}
 
@@ -228,6 +233,12 @@ func (in *Installer) install(ctx context.Context, p *library.Pack, client *valet
 		return err
 	}
 	in.update(func(j *Job) { j.Phase = Waiting })
+	put := time.Now()
+	before := status.Operation
+	// For a few seconds after the request the robot may still report the
+	// state of the last install (like "error" after a failed one), until it
+	// got to this one.
+	settle := or(in.Settle, 5*time.Second)
 
 	// Follow the progress until the robot is idle again after having
 	// fetched the pack.
@@ -255,6 +266,9 @@ func (in *Installer) install(ctx context.Context, p *library.Pack, client *valet
 		}
 		served, fetched := srv.progress()
 		op := status.Operation
+		if served == 0 && time.Since(put) < settle && (op.Type == before.Type || op.Type == valetudo.Failed) {
+			continue
+		}
 		switch op.Type {
 		case valetudo.Failed:
 			if !fetched && served == 0 {
@@ -273,12 +287,12 @@ func (in *Installer) install(ctx context.Context, p *library.Pack, client *valet
 			if op.Progress != nil {
 				progress = min(max(*op.Progress/100, 0), 1)
 			} else if phase == Downloading && len(data) > 0 {
-				progress = float64(served) / float64(len(data))
+				progress = min(float64(served)/float64(len(data)), 1)
 			}
 			in.update(func(j *Job) { j.Phase, j.Progress = phase, progress })
 			// Some robots may stay at "installing 100 %" instead of going
 			// back to idle.
-			if phase == Installing && progress >= 1 {
+			if phase == Installing && progress >= 1 && fetched {
 				if fullCount++; fullCount >= 5 {
 					return nil
 				}
@@ -298,7 +312,7 @@ func (in *Installer) install(ctx context.Context, p *library.Pack, client *valet
 				}
 			case served > 0:
 				in.update(func(j *Job) {
-					j.Phase, j.Progress = Downloading, float64(served)/float64(len(data))
+					j.Phase, j.Progress = Downloading, min(float64(served)/float64(len(data)), 1)
 				})
 			case time.Since(started) > waitForFetch:
 				return failure{"The robot did not download the pack from this computer (" + srv.url + ").",
@@ -374,9 +388,11 @@ func (in *Installer) serve(ip net.IP, data []byte) (*packServer, error) {
 				return
 			}
 			w.Header().Set("Content-Type", "application/octet-stream")
-			cw := &countingWriter{ResponseWriter: w, n: &ps.served}
+			// Count per request: a robot may retry or ask for ranges.
+			var n atomic.Int64
+			cw := &countingWriter{ResponseWriter: w, n: &n, max: &ps.served}
 			http.ServeContent(cw, r, "voice-pack.pkg", modTime, bytes.NewReader(data))
-			if r.Method == http.MethodGet && ps.served.Load() >= int64(len(data)) {
+			if r.Method == http.MethodGet && n.Load() >= int64(len(data)) {
 				ps.fetched.Store(true)
 			}
 		}),
@@ -395,15 +411,35 @@ func (ps *packServer) close() {
 	ps.srv.Shutdown(ctx)
 }
 
+// countingWriter counts the bytes of one response in n, and keeps the
+// largest count of all responses in max.
 type countingWriter struct {
 	http.ResponseWriter
-	n *atomic.Int64
+	n, max *atomic.Int64
 }
 
 func (w *countingWriter) Write(p []byte) (int, error) {
 	n, err := w.ResponseWriter.Write(p)
-	w.n.Add(int64(n))
+	total := w.n.Add(int64(n))
+	for {
+		m := w.max.Load()
+		if total <= m || w.max.CompareAndSwap(m, total) {
+			break
+		}
+	}
 	return n, err
+}
+
+// busy reports whether the robot is installing a pack right now.
+func busy(s valetudo.VoicePackStatus) bool {
+	op := s.Operation
+	switch op.Type {
+	case valetudo.Downloading:
+		return true
+	case valetudo.Installing:
+		return op.Progress == nil || *op.Progress < 100
+	}
+	return false
 }
 
 func randomHex(n int) string {

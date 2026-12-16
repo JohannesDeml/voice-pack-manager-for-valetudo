@@ -32,6 +32,14 @@ export function openInstall(pack: PackSummary) {
   robot.dialogPack = pack;
 }
 
+/** Opens the install dialog for a running install's pack. */
+export function showInstall(job: InstallJob, packs: PackSummary[]) {
+  const pack = packs.find((p) => p.kind === job.pack.kind && p.slug === job.pack.slug);
+  // The pack may be gone from the list (deleted) or not loaded yet; the
+  // dialog only needs its name and where it is.
+  robot.dialogPack = pack ?? ({ ...job.pack, name: job.packName } as PackSummary);
+}
+
 let watching = false;
 
 /** Follows the running install until it ends. Tells about the end with a
@@ -50,7 +58,9 @@ export async function watchInstall() {
       }
       robot.job = job;
       if (!job || !active(job)) {
-        if (job && !robot.dialogPack) {
+        // Unless the dialog shows this very install, tell how it ended.
+        const shown = robot.dialogPack?.kind === job?.pack.kind && robot.dialogPack?.slug === job?.pack.slug;
+        if (job && !shown) {
           if (job.phase === 'done') toast(`Installed “${job.packName}” on ${job.robot}`);
           else toast(`Installing “${job.packName}” failed: ${job.error}`, 'error');
         }

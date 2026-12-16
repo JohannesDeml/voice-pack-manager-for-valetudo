@@ -39,6 +39,11 @@ const (
 	maxPreviewSize = 20 << 20
 	// freshFor is how long a fetched catalog is used before asking again.
 	freshFor = 10 * time.Minute
+	// retryAfter is how long after a failed fetch the next one is tried
+	// (sooner when asked to refresh).
+	retryAfter = 30 * time.Second
+	// listTimeout limits fetching the list; downloads may take longer.
+	listTimeout = 15 * time.Second
 )
 
 // Entry is one voice in the catalog.
@@ -85,8 +90,10 @@ type Client struct {
 	// HTTP is the client to use; nil uses one with sensible timeouts.
 	HTTP *http.Client
 
-	mu   sync.Mutex
-	list *List
+	mu       sync.Mutex
+	list     *List
+	failedAt time.Time
+	failErr  error
 }
 
 func (c *Client) url() string {
@@ -110,19 +117,31 @@ func (c *Client) http() *http.Client {
 func (c *Client) List(ctx context.Context, refresh bool) (*List, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.list != nil && !c.list.Stale && !refresh && time.Since(c.list.Fetched) < freshFor {
+	if !refresh && c.list != nil && !c.list.Stale && time.Since(c.list.Fetched) < freshFor {
 		return c.list, nil
 	}
-	data, err := c.get(ctx, c.url(), maxListSize)
+	if !refresh && c.failErr != nil && time.Since(c.failedAt) < retryAfter {
+		// Failed a moment ago: don't make every request wait for the
+		// server again.
+		if c.list == nil {
+			return nil, c.failErr
+		}
+		return c.list, nil
+	}
+	fetchCtx, cancel := context.WithTimeout(ctx, listTimeout)
+	defer cancel()
+	data, err := c.get(fetchCtx, c.url(), maxListSize)
 	if err == nil {
 		var entries []Entry
 		if entries, err = Parse(data); err == nil {
 			c.list = &List{Entries: entries, Fetched: time.Now()}
+			c.failErr = nil
 			c.saveCache(data)
 			return c.list, nil
 		}
 	}
 	fetchErr := err
+	c.failErr, c.failedAt = fetchErr, time.Now()
 	if c.list == nil {
 		if cached, when, err := c.loadCache(); err == nil {
 			c.list = &List{Entries: cached, Fetched: when}
@@ -133,7 +152,8 @@ func (c *Client) List(ctx context.Context, refresh bool) (*List, error) {
 	}
 	stale := *c.list
 	stale.Stale, stale.Err = true, fetchErr
-	return &stale, nil
+	c.list = &stale
+	return c.list, nil
 }
 
 // Entry returns the catalog entry with the given id.

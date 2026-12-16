@@ -44,6 +44,7 @@ func setup(t *testing.T, robot http.Handler, set Settings) (*Installer, library.
 	in := &Installer{
 		Library: lib, Settings: store, LANPort: -1,
 		Poll: 20 * time.Millisecond, WaitForFetch: 500 * time.Millisecond, Timeout: 10 * time.Second,
+		Settle: 100 * time.Millisecond,
 	}
 	return in, remix.Ref
 }
@@ -189,5 +190,36 @@ func TestParseAddressAndSettings(t *testing.T) {
 	}
 	if info, err := os.Stat(store.Path); err == nil && info.Mode().Perm()&0o077 != 0 {
 		t.Errorf("settings file is readable by others: %v", info.Mode())
+	}
+}
+
+func TestInstallAfterFailureWithLateStatus(t *testing.T) {
+	// The robot still reports the failure of an earlier install for a while
+	// after the request.
+	fake := &valetudo.Fake{Step: 5 * time.Millisecond, StatusDelay: 300 * time.Millisecond}
+	fake.SetStatus(valetudo.Failed, 0)
+	in, ref := setup(t, fake.Handler(), Settings{})
+	in.Settle = 2 * time.Second
+	if _, err := in.Start(ref); err != nil {
+		t.Fatal(err)
+	}
+	if j := wait(t, in); j.Phase != Done {
+		t.Fatalf("%+v", j)
+	}
+}
+
+func TestInstallOnRobotStuckAt100(t *testing.T) {
+	fake := &valetudo.Fake{Step: 5 * time.Millisecond, StayAt100: true}
+	in, ref := setup(t, fake.Handler(), Settings{})
+	for i := 0; i < 2; i++ {
+		if _, err := in.Start(ref); err != nil {
+			t.Fatal(err)
+		}
+		if j := wait(t, in); j.Phase != Done {
+			t.Fatalf("install %d: %+v", i+1, j)
+		}
+	}
+	if n := len(fake.Installs()); n != 2 {
+		t.Fatalf("%d installs", n)
 	}
 }

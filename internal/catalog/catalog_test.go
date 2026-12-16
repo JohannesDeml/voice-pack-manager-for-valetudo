@@ -129,9 +129,14 @@ func TestListFallsBackToCache(t *testing.T) {
 	if !list.Stale || list.Err == nil || len(list.Entries) != 5 {
 		t.Fatalf("stale list %+v", list)
 	}
+	// Asking again right away doesn't wait for the server again.
+	before := srv.requests.Load()
+	if list, err = c.List(ctx, false); err != nil || !list.Stale || srv.requests.Load() != before {
+		t.Fatalf("second stale list: %+v %v, %d requests", list, err, srv.requests.Load()-before)
+	}
 	// Once the server is back, a refresh gets a fresh list.
 	srv.down.Store(false)
-	if list, err = c.List(ctx, false); err != nil || list.Stale {
+	if list, err = c.List(ctx, true); err != nil || list.Stale {
 		t.Fatalf("after recovery: %+v %v", list, err)
 	}
 

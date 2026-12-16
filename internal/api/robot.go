@@ -23,7 +23,8 @@ type robotSettingsJSON struct {
 }
 
 // robotSettingsInput is what the UI sends. A missing password keeps the
-// saved one.
+// saved one, as long as the address stays the same: the password is never
+// sent to another address than the one it was entered for.
 type robotSettingsInput struct {
 	Address  string  `json:"address"`
 	Username string  `json:"username"`
@@ -31,11 +32,20 @@ type robotSettingsInput struct {
 }
 
 func (in robotSettingsInput) apply(saved robot.Settings) robot.Settings {
-	out := robot.Settings{Address: in.Address, Username: in.Username, Password: saved.Password}
-	if in.Password != nil {
+	out := robot.Settings{Address: in.Address, Username: in.Username}
+	switch {
+	case in.Password != nil:
 		out.Password = *in.Password
+	case sameAddress(in.Address, saved.Address):
+		out.Password = saved.Password
 	}
 	return out
+}
+
+func sameAddress(a, b string) bool {
+	ua, err1 := valetudo.ParseAddress(a)
+	ub, err2 := valetudo.ParseAddress(b)
+	return err1 == nil && err2 == nil && ua.String() == ub.String()
 }
 
 func toRobotSettingsJSON(s robot.Settings) robotSettingsJSON {
