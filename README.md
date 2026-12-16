@@ -42,31 +42,56 @@ What the app will do once finished:
 
 ## Status
 
-Early development. The core works: voice packs can be unpacked and packed
-again, with the encryption built in (no `ccrypt` needed). The web UI for
-listening to, replacing and recording sounds, and installing them on the
-robot, comes next.
+Early development. Working so far:
+
+- Import `.pkg` files into the library, as official or custom packs
+- Browse a pack's sounds with titles, categories, length and format, and
+  play them
+- Unpack and pack voice packs on the command line
+
+Next: remixes, replacing and recording sounds, downloading official packs,
+installing on the robot, and app packaging.
+
+### Running it
+
+Start `voice-pack-manager` (for example by double-clicking it). It runs a
+small server on your computer and opens the app in your browser. The
+library lives in `~/Documents/Voice Pack Manager` unless you pass
+`--data <folder>`; see `voice-pack-manager serve -h`.
+
+Command-line tools:
 
 ```bash
-go run ./cmd/voice-pack-manager unpack de.pkg de/      # decrypt and extract
-go run ./cmd/voice-pack-manager pack de/ my-pack.pkg   # pack all .wav files
+voice-pack-manager unpack de.pkg de/      # decrypt and extract
+voice-pack-manager pack de/ my-pack.pkg   # pack all .wav files
 ```
 
 ## Development
 
-Requires Go (see `go.mod`). Layout:
+Requires Go (see `go.mod`), Node.js and [just](https://github.com/casey/just).
+
+```bash
+just setup   # install the frontend's dependencies
+just dev     # app with hot reload at http://localhost:5173
+just test    # Go tests, Svelte type check, frontend tests
+just build   # dist/voice-pack-manager with the UI built in
+```
+
+`just dev` runs the Go server on port 8737 with a separate library in
+`.dev-library/`, and the Vite dev server, which passes `/api` calls on to Go.
 
 | Path | Purpose |
 |---|---|
-| `cmd/voice-pack-manager` | The program |
-| `internal/rijndael` | Rijndael block cipher with a 256-bit block (AES only has 128) |
-| `internal/ccrypt` | Reads and writes the ccrypt file format used by voice packs |
+| `cmd/voice-pack-manager` | The program: `serve` (default) and command-line tools |
+| `internal/api` | HTTP API for the UI; localhost only, same-origin checks |
+| `internal/library` | Packs on disk: `official/<lang>/`, `remixes/<slug>/`, each with `sounds/` and `pack.json` |
+| `internal/sounds` | Titles and categories for the known sound files |
+| `internal/platform` | OS specifics: data folder, opening the browser |
 | `internal/voicepack` | Voice pack = ccrypt(gzip(tar of WAV files)) |
+| `internal/ccrypt` | Reads and writes the ccrypt file format used by voice packs |
+| `internal/rijndael` | Rijndael block cipher with a 256-bit block (AES only has 128) |
 | `internal/wav` | WAV header parsing and writing |
-
-```bash
-go test ./...
-```
+| `web/` | Svelte UI; `web/dist` is built into the binary with `go:embed` |
 
 ### Test data
 

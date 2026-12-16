@@ -20,3 +20,6 @@ Thumbs.db
 web/node_modules/
 web/dist/*
 !web/dist/.gitkeep
+
+# Library used by `just dev`
+/.dev-library/

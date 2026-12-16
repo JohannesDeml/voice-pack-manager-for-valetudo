@@ -1,0 +1,35 @@
+# Tasks for developing Voice Pack Manager. Run `just` to list them.
+
+# Library used during development, so your real packs stay untouched.
+dev_library := env_var_or_default("VPM_DATA", ".dev-library")
+version := `git describe --tags --always --dirty 2>/dev/null || echo dev`
+
+default:
+    @just --list
+
+# Install the frontend's dependencies
+setup:
+    cd web && npm ci
+
+# Run the app with hot reload: open http://localhost:5173
+dev: _node_modules
+    #!/usr/bin/env bash
+    set -euo pipefail
+    trap 'kill 0' EXIT
+    go run ./cmd/voice-pack-manager serve --no-browser --port 8737 --data "{{dev_library}}" &
+    cd web && npm run dev
+
+# Run all tests and checks
+test: _node_modules
+    go vet ./...
+    go test ./...
+    cd web && npm run check && npm test
+
+# Build the UI and a binary with it built in, into dist/
+build: _node_modules
+    cd web && npm run build
+    go build -trimpath -ldflags "-s -w -X main.version={{version}}" -o dist/ ./cmd/voice-pack-manager
+    @echo "Built dist/voice-pack-manager ({{version}})"
+
+_node_modules:
+    @[ -d web/node_modules ] || (cd web && npm ci)
