@@ -1,8 +1,9 @@
 // Command voice-pack-manager creates, edits and installs voice packs for
 // robot vacuums running Valetudo.
 //
-// For now it only offers subcommands to unpack and pack voice packs; the web
-// UI comes later.
+// Started without arguments (for example by double-clicking it) it runs the
+// app: a local web server with the UI, opened in the default browser. The
+// other subcommands are tools for the command line.
 package main
 
 import (
@@ -28,6 +29,7 @@ func main() {
 
 func usage() {
 	fmt.Fprint(os.Stderr, `Usage:
+  voice-pack-manager [serve] [flags]              run the app (see serve -h)
   voice-pack-manager unpack <pack.pkg> <folder>   decrypt and extract a voice pack
   voice-pack-manager pack <folder> <pack.pkg>     pack all .wav files of a folder
   voice-pack-manager version
@@ -35,11 +37,12 @@ func usage() {
 }
 
 func run(args []string) error {
-	if len(args) == 0 {
-		usage()
-		return fmt.Errorf("no command given")
+	if len(args) == 0 || strings.HasPrefix(args[0], "-") {
+		return serve(args)
 	}
 	switch args[0] {
+	case "serve":
+		return serve(args[1:])
 	case "unpack":
 		if len(args) != 3 {
 			usage()

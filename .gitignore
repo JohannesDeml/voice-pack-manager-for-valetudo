@@ -15,3 +15,8 @@
 .DS_Store
 Thumbs.db
 .idea/
+
+# Frontend: dependencies and build output (built into the binary at release)
+web/node_modules/
+web/dist/*
+!web/dist/.gitkeep
