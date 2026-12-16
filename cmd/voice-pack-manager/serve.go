@@ -57,7 +57,7 @@ func serve(args []string) error {
 		log.Warn("the UI is not built into this binary; use the Vite dev server or run `just build`")
 		ui = nil
 	}
-	srv := &api.Server{Library: lib, UI: ui, Version: version, Log: log}
+	srv := &api.Server{Library: lib, UI: ui, Version: version, Log: log, OpenFolder: platform.OpenFolder}
 
 	ln, err := net.Listen("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(*port)))
 	if err != nil && *port == defaultPort && !flagSet(fs, "port") {

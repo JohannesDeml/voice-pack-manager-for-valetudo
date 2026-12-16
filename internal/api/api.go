@@ -7,14 +7,17 @@
 package api
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"log/slog"
 	"net"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -33,6 +36,8 @@ type Server struct {
 	UI      fs.FS
 	Version string
 	Log     *slog.Logger
+	// OpenFolder shows a folder in the file manager (platform.OpenFolder).
+	OpenFolder func(path string) error
 }
 
 // Handler returns the server's HTTP handler.
@@ -41,8 +46,16 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/info", s.info)
 	mux.HandleFunc("GET /api/packs", s.listPacks)
 	mux.HandleFunc("POST /api/packs/import", s.importPack)
+	mux.HandleFunc("POST /api/library/reveal", s.revealLibrary)
 	mux.HandleFunc("GET /api/packs/{kind}/{slug}", s.getPack)
+	mux.HandleFunc("PATCH /api/packs/{kind}/{slug}", s.renamePack)
+	mux.HandleFunc("DELETE /api/packs/{kind}/{slug}", s.deletePack)
+	mux.HandleFunc("POST /api/packs/{kind}/{slug}/remix", s.remixPack)
+	mux.HandleFunc("GET /api/packs/{kind}/{slug}/export", s.exportPack)
+	mux.HandleFunc("POST /api/packs/{kind}/{slug}/reveal", s.revealPack)
 	mux.HandleFunc("GET /api/packs/{kind}/{slug}/sounds/{name}", s.getSound)
+	mux.HandleFunc("PUT /api/packs/{kind}/{slug}/sounds/{name}", s.putSound)
+	mux.HandleFunc("POST /api/packs/{kind}/{slug}/sounds/{name}/revert", s.revertSound)
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "no such API endpoint")
 	})
@@ -120,6 +133,19 @@ type soundJSON struct {
 	BitsPerSample int                 `json:"bitsPerSample"`
 	Size          int64               `json:"size"`
 	FormatError   string              `json:"formatError,omitempty"`
+	// Version changes whenever the file does; the UI adds it to the sound's
+	// URL so the browser doesn't play a cached old version.
+	Version int64 `json:"version"`
+}
+
+func toSoundJSON(snd library.Sound) soundJSON {
+	info := sounds.Lookup(snd.Name)
+	return soundJSON{
+		Name: snd.Name, Title: info.Title, Category: info.Category, Status: snd.Status,
+		Duration: snd.Format.Duration(), SampleRate: snd.Format.SampleRate,
+		Channels: snd.Format.Channels, BitsPerSample: snd.Format.BitsPerSample,
+		Size: snd.Size, FormatError: snd.FormatErr, Version: snd.ModTime.UnixMilli(),
+	}
 }
 
 type packDetailJSON struct {
@@ -171,13 +197,7 @@ func (s *Server) getPack(w http.ResponseWriter, r *http.Request) {
 	}
 	out := packDetailJSON{packJSON: s.summary(p, list), Sounds: make([]soundJSON, 0, len(list)), Categories: sounds.Categories}
 	for _, snd := range list {
-		info := sounds.Lookup(snd.Name)
-		out.Sounds = append(out.Sounds, soundJSON{
-			Name: snd.Name, Title: info.Title, Category: info.Category, Status: snd.Status,
-			Duration: snd.Format.Duration(), SampleRate: snd.Format.SampleRate,
-			Channels: snd.Format.Channels, BitsPerSample: snd.Format.BitsPerSample,
-			Size: snd.Size, FormatError: snd.FormatErr,
-		})
+		out.Sounds = append(out.Sounds, toSoundJSON(snd))
 	}
 	writeJSON(w, http.StatusOK, out)
 }
@@ -242,8 +262,19 @@ func (s *Server) importPack(w http.ResponseWriter, r *http.Request) {
 
 // fail answers with the right status for a library error.
 func (s *Server) fail(w http.ResponseWriter, err error) {
-	if errors.Is(err, library.ErrNotFound) {
+	var tooBig *http.MaxBytesError
+	switch {
+	case errors.Is(err, library.ErrNotFound):
 		writeError(w, http.StatusNotFound, "not found")
+		return
+	case errors.Is(err, library.ErrInvalid):
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	case errors.As(err, &tooBig):
+		writeError(w, http.StatusRequestEntityTooLarge, "the upload is too large")
+		return
+	case errors.Is(err, library.ErrReadOnly), errors.Is(err, library.ErrNoBase), errors.Is(err, library.ErrExists):
+		writeError(w, http.StatusConflict, strings.TrimPrefix(err.Error(), "library: "))
 		return
 	}
 	if s.Log != nil {
@@ -274,4 +305,145 @@ func noUI(w http.ResponseWriter, r *http.Request) {
 <h1>The UI is not built into this binary</h1>
 <p>Run <code>just build</code>, or during development open the Vite dev server
 (<code>just dev</code>) instead. The API is running at <code>/api/</code>.</p>`)
+}
+
+// readJSON decodes a small JSON request body into v.
+func readJSON(w http.ResponseWriter, r *http.Request, v any) error {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(v); err != nil {
+		return fmt.Errorf("%w: request body: %v", library.ErrInvalid, err)
+	}
+	return nil
+}
+
+func (s *Server) packResponse(w http.ResponseWriter, status int, p *library.Pack) {
+	list, err := s.Library.Sounds(p)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	writeJSON(w, status, s.summary(p, list))
+}
+
+// remixPack makes a remix of an official pack, or a duplicate of a remix.
+func (s *Server) remixPack(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Name string `json:"name"`
+	}
+	if err := readJSON(w, r, &body); err != nil {
+		s.fail(w, err)
+		return
+	}
+	p, err := s.Library.Remix(ref(r), body.Name)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	s.packResponse(w, http.StatusCreated, p)
+}
+
+func (s *Server) renamePack(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Name string `json:"name"`
+	}
+	if err := readJSON(w, r, &body); err != nil {
+		s.fail(w, err)
+		return
+	}
+	p, err := s.Library.Rename(ref(r), body.Name)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	s.packResponse(w, http.StatusOK, p)
+}
+
+func (s *Server) deletePack(w http.ResponseWriter, r *http.Request) {
+	if err := s.Library.Delete(ref(r)); err != nil {
+		s.fail(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// exportPack sends the pack as a .pkg download. It is built in memory first
+// (about 10 MB), so a failure can still be reported as an error.
+func (s *Server) exportPack(w http.ResponseWriter, r *http.Request) {
+	var buf bytes.Buffer
+	if err := s.Library.Export(ref(r), &buf); err != nil {
+		s.fail(w, err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/octet-stream")
+	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s.pkg"`, r.PathValue("slug")))
+	w.Header().Set("Content-Length", strconv.Itoa(buf.Len()))
+	w.Write(buf.Bytes())
+}
+
+func (s *Server) revealPack(w http.ResponseWriter, r *http.Request) {
+	dir, err := s.Library.PackDir(ref(r))
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	s.reveal(w, dir)
+}
+
+func (s *Server) revealLibrary(w http.ResponseWriter, r *http.Request) {
+	s.reveal(w, s.Library.Root())
+}
+
+func (s *Server) reveal(w http.ResponseWriter, dir string) {
+	if s.OpenFolder == nil {
+		writeError(w, http.StatusNotImplemented, "opening folders is not supported here")
+		return
+	}
+	if err := s.OpenFolder(dir); err != nil {
+		s.fail(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// putSound replaces a sound of a remix. The body is a WAV file in the
+// sound's format; ?status=recorded marks it as recorded (default: replaced).
+func (s *Server) putSound(w http.ResponseWriter, r *http.Request) {
+	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, library.MaxSoundSize+1))
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	status := library.SoundStatus(r.URL.Query().Get("status"))
+	if status == "" {
+		status = library.Replaced
+	}
+	snd, err := s.Library.ReplaceSound(ref(r), r.PathValue("name"), data, status)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	s.soundResponse(w, ref(r), snd)
+}
+
+func (s *Server) revertSound(w http.ResponseWriter, r *http.Request) {
+	snd, err := s.Library.RevertSound(ref(r), r.PathValue("name"))
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	s.soundResponse(w, ref(r), snd)
+}
+
+// soundResponse answers with the sound as listed, so its version is the
+// file's new modification time.
+func (s *Server) soundResponse(w http.ResponseWriter, rf library.Ref, snd library.Sound) {
+	if p, err := s.Library.Get(rf); err == nil {
+		if list, err := s.Library.Sounds(p); err == nil {
+			for _, l := range list {
+				if l.Name == snd.Name {
+					snd = l
+				}
+			}
+		}
+	}
+	writeJSON(w, http.StatusOK, toSoundJSON(snd))
 }

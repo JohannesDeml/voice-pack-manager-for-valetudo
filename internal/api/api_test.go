@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/johannesdeml/voice-pack-manager-for-valetudo/internal/library"
+	"github.com/johannesdeml/voice-pack-manager-for-valetudo/internal/wav"
 )
 
 func newServer(t *testing.T) http.Handler {
@@ -170,4 +171,73 @@ func TestNoUIHint(t *testing.T) {
 	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "not built") {
 		t.Errorf("/: %d %q", rec.Code, rec.Body)
 	}
+}
+
+func TestRemixReplaceRevertExport(t *testing.T) {
+	lib, err := library.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var opened string
+	h := (&Server{Library: lib, OpenFolder: func(p string) error { opened = p; return nil }}).Handler()
+	do(t, h, "POST", "/api/packs/import?kind=official&language=de", dummy(t))
+
+	rec := do(t, h, "POST", "/api/packs/official/de/remix", []byte(`{"name":"Family edition"}`))
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("remix: %d %s", rec.Code, rec.Body)
+	}
+	mix := decode[packJSON](t, rec)
+	base := "/api/packs/remix/" + mix.Slug
+
+	// Official packs are read-only.
+	if rec := do(t, h, "PUT", "/api/packs/official/de/sounds/start.wav", wavBytes(16000)); rec.Code != http.StatusConflict {
+		t.Errorf("PUT to official: %d", rec.Code)
+	}
+
+	rec = do(t, h, "PUT", base+"/sounds/start.wav?status=recorded", wavBytes(16000))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("PUT: %d %s", rec.Code, rec.Body)
+	}
+	snd := decode[soundJSON](t, rec)
+	if snd.Status != library.Recorded || snd.Title != "Cleaning started" || snd.Version == 0 {
+		t.Errorf("replaced sound %+v", snd)
+	}
+	if rec := do(t, h, "PUT", base+"/sounds/start.wav", wavBytes(44100)); rec.Code != http.StatusBadRequest {
+		t.Errorf("PUT with wrong rate: %d", rec.Code)
+	}
+
+	detail := decode[packDetailJSON](t, do(t, h, "GET", base, nil))
+	if detail.ChangedCount != 1 || detail.Base == nil || detail.Base.Slug != "de" {
+		t.Errorf("remix detail %+v", detail.packJSON)
+	}
+
+	rec = do(t, h, "POST", base+"/sounds/start.wav/revert", nil)
+	if snd := decode[soundJSON](t, rec); rec.Code != 200 || snd.Status != library.Original {
+		t.Errorf("revert: %d %+v", rec.Code, snd)
+	}
+
+	rec = do(t, h, "PATCH", base, []byte(`{"name":"Renamed"}`))
+	if p := decode[packJSON](t, rec); p.Name != "Renamed" {
+		t.Errorf("rename: %+v", p)
+	}
+
+	rec = do(t, h, "GET", base+"/export", nil)
+	if rec.Code != 200 || !strings.Contains(rec.Header().Get("Content-Disposition"), mix.Slug+".pkg") || rec.Body.Len() < 1000 {
+		t.Errorf("export: %d %q %d bytes", rec.Code, rec.Header().Get("Content-Disposition"), rec.Body.Len())
+	}
+
+	if rec := do(t, h, "POST", base+"/reveal", nil); rec.Code != http.StatusNoContent || !strings.HasSuffix(opened, mix.Slug) {
+		t.Errorf("reveal: %d %q", rec.Code, opened)
+	}
+
+	if rec := do(t, h, "DELETE", base, nil); rec.Code != http.StatusNoContent {
+		t.Errorf("delete: %d", rec.Code)
+	}
+	if rec := do(t, h, "GET", base, nil); rec.Code != http.StatusNotFound {
+		t.Errorf("after delete: %d", rec.Code)
+	}
+}
+
+func wavBytes(rate int) []byte {
+	return wav.EncodeMono16(make([]int16, 1000), rate)
 }

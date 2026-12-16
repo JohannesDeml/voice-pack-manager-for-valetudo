@@ -53,3 +53,23 @@ func OpenBrowser(url string) error {
 	go cmd.Wait() // reap the process
 	return nil
 }
+
+// OpenFolder shows a folder in the system's file manager.
+func OpenFolder(path string) error {
+	var cmd *exec.Cmd
+	switch runtime.GOOS {
+	case "darwin":
+		cmd = exec.Command("open", path)
+	case "windows":
+		cmd = exec.Command("explorer", path)
+	case "linux", "freebsd", "openbsd", "netbsd":
+		cmd = exec.Command("xdg-open", path)
+	default:
+		return errors.New("platform: don't know how to open a folder on " + runtime.GOOS)
+	}
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	go cmd.Wait()
+	return nil
+}
