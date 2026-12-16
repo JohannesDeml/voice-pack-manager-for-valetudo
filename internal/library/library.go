@@ -105,9 +105,10 @@ type Pack struct {
 
 // Sound is one sound file of a pack.
 type Sound struct {
-	Name   string
-	Status SoundStatus
-	Size   int64
+	Name    string
+	Status  SoundStatus
+	Size    int64
+	ModTime time.Time
 	// Format is the WAV format; FormatErr is set instead if the file is not
 	// a PCM WAV.
 	Format    wav.Format
@@ -155,6 +156,14 @@ func (l *Library) Root() string { return l.root }
 
 func (l *Library) packDir(r Ref) string {
 	return filepath.Join(l.root, r.Kind.dir(), r.Slug)
+}
+
+// PackDir returns the folder of an existing pack.
+func (l *Library) PackDir(r Ref) (string, error) {
+	if _, err := l.Get(r); err != nil {
+		return "", err
+	}
+	return l.packDir(r), nil
 }
 
 // List returns all packs: official ones by name, then remixes, most
@@ -228,7 +237,7 @@ func (l *Library) Sounds(p *Pack) ([]Sound, error) {
 			return nil, err
 		}
 		if info, err := f.Stat(); err == nil {
-			s.Size = info.Size()
+			s.Size, s.ModTime = info.Size(), info.ModTime()
 		}
 		s.Format, err = wav.Parse(bufio.NewReader(f))
 		f.Close()
