@@ -117,7 +117,14 @@ type Sound struct {
 var (
 	ErrNotFound = errors.New("library: no such pack or sound")
 	ErrExists   = errors.New("library: pack already exists")
+	// ErrInvalid wraps errors caused by the input (a broken pack file, a bad
+	// name), as opposed to errors of the disk.
+	ErrInvalid = errors.New("invalid input")
 )
+
+func invalid(format string, args ...any) error {
+	return fmt.Errorf("%w: "+format, append([]any{ErrInvalid}, args...)...)
+}
 
 // Library is a library folder. Its methods are safe for concurrent use.
 type Library struct {
@@ -271,7 +278,7 @@ var langRe = regexp.MustCompile(`^[a-z]{2,3}(-[a-z0-9]{2,8})?$`)
 func (l *Library) Import(r io.Reader, opts ImportOptions) (*Pack, error) {
 	vp, err := voicepack.Read(r)
 	if err != nil {
-		return nil, err
+		return nil, invalid("%w", err)
 	}
 	var sounds []voicepack.File
 	for _, f := range vp.Files {
@@ -280,7 +287,7 @@ func (l *Library) Import(r io.Reader, opts ImportOptions) (*Pack, error) {
 		}
 	}
 	if len(sounds) == 0 {
-		return nil, errors.New("library: the pack contains no WAV files")
+		return nil, invalid("the pack contains no WAV files")
 	}
 
 	now := time.Now().UTC().Truncate(time.Second)
@@ -288,7 +295,7 @@ func (l *Library) Import(r io.Reader, opts ImportOptions) (*Pack, error) {
 	switch opts.Kind {
 	case Official:
 		if !langRe.MatchString(opts.Language) {
-			return nil, fmt.Errorf("library: invalid language code %q", opts.Language)
+			return nil, invalid("language code %q", opts.Language)
 		}
 		meta.Language = opts.Language
 		meta.Name = opts.Name
@@ -298,10 +305,10 @@ func (l *Library) Import(r io.Reader, opts ImportOptions) (*Pack, error) {
 	case Remix:
 		meta.Name = strings.TrimSpace(opts.Name)
 		if meta.Name == "" {
-			return nil, errors.New("library: a pack needs a name")
+			return nil, invalid("a pack needs a name")
 		}
 	default:
-		return nil, fmt.Errorf("library: invalid kind %q", opts.Kind)
+		return nil, invalid("pack kind %q", opts.Kind)
 	}
 
 	l.mu.Lock()

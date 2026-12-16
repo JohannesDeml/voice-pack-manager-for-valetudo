@@ -87,12 +87,12 @@ func TestImportRejectsBadOptions(t *testing.T) {
 		{Kind: Remix, Name: "  "},
 		{Kind: "other", Name: "x"},
 	} {
-		if _, err := l.Import(bytes.NewReader(mustRead(t, dummyPkg)), opts); err == nil {
-			t.Errorf("%+v accepted", opts)
+		if _, err := l.Import(bytes.NewReader(mustRead(t, dummyPkg)), opts); !errors.Is(err, ErrInvalid) {
+			t.Errorf("%+v: err = %v, want ErrInvalid", opts, err)
 		}
 	}
-	if _, err := l.Import(bytes.NewReader([]byte("not a pack")), ImportOptions{Kind: Remix, Name: "x"}); err == nil {
-		t.Error("garbage accepted")
+	if _, err := l.Import(bytes.NewReader([]byte("not a pack")), ImportOptions{Kind: Remix, Name: "x"}); !errors.Is(err, ErrInvalid) {
+		t.Errorf("garbage: err = %v, want ErrInvalid", err)
 	}
 	// Failed imports leave nothing behind.
 	if packs, _ := l.List(); len(packs) != 0 {
