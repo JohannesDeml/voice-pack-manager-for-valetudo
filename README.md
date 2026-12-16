@@ -47,10 +47,17 @@ Early development. Working so far:
 - Import `.pkg` files into the library, as official or custom packs
 - Browse a pack's sounds with titles, categories, length and format, and
   play them
+- Remix official packs; rename, duplicate, delete and export your packs as
+  `.pkg`, and show them in the file manager
+- Replace sounds with audio files (pick one, or drag and drop onto a sound,
+  or drop several files named like the sounds); revert to the original
+- Record a sound with the microphone and trim it before saving
+- Replacements are converted to the original's format and matched in
+  loudness
 - Unpack and pack voice packs on the command line
 
-Next: remixes, replacing and recording sounds, downloading official packs,
-installing on the robot, and app packaging.
+Next: downloading official packs, installing on the robot, and app
+packaging.
 
 ### Running it
 
