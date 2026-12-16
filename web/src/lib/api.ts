@@ -30,6 +30,8 @@ export interface Sound {
   bitsPerSample: number;
   size: number;
   formatError?: string;
+  /** Changes when the file changes; part of the sound's URL. */
+  version: number;
 }
 
 export interface Category {
@@ -75,12 +77,46 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 const packPath = (r: PackRef) => `/api/packs/${r.kind}/${encodeURIComponent(r.slug)}`;
+const soundPath = (r: PackRef, name: string) => `${packPath(r)}/sounds/${encodeURIComponent(name)}`;
+
+const json = (method: string, body: unknown): RequestInit => ({
+  method,
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(body),
+});
+
+async function send(path: string, init: RequestInit): Promise<void> {
+  const res = await fetch(path, init).catch(() => {
+    throw new ApiError('The app is not running. Start Voice Pack Manager again.', 0);
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new ApiError(body.error ?? res.statusText, res.status);
+  }
+}
 
 export const api = {
   info: () => request<Info>('/api/info'),
   listPacks: () => request<PackSummary[]>('/api/packs'),
   getPack: (r: PackRef) => request<PackDetail>(packPath(r)),
-  soundUrl: (r: PackRef, name: string) => `${packPath(r)}/sounds/${encodeURIComponent(name)}`,
+  /** URL to play a sound; `version` makes the browser fetch a changed file anew. */
+  soundUrl: (r: PackRef, name: string, version?: number) =>
+    soundPath(r, name) + (version ? `?v=${version}` : ''),
+  exportUrl: (r: PackRef) => `${packPath(r)}/export`,
+
+  remix: (r: PackRef, name: string) => request<PackSummary>(`${packPath(r)}/remix`, json('POST', { name })),
+  rename: (r: PackRef, name: string) => request<PackSummary>(packPath(r), json('PATCH', { name })),
+  deletePack: (r: PackRef) => send(packPath(r), { method: 'DELETE' }),
+  reveal: (r: PackRef) => send(`${packPath(r)}/reveal`, { method: 'POST' }),
+  revealLibrary: () => send('/api/library/reveal', { method: 'POST' }),
+
+  putSound: (r: PackRef, name: string, wav: Blob, status: 'replaced' | 'recorded') =>
+    request<Sound>(`${soundPath(r, name)}?status=${status}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'audio/wav' },
+      body: wav,
+    }),
+  revertSound: (r: PackRef, name: string) => request<Sound>(`${soundPath(r, name)}/revert`, { method: 'POST' }),
 
   importPack(file: Blob, opts: ImportOptions) {
     const q = new URLSearchParams();

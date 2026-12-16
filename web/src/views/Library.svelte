@@ -1,9 +1,12 @@
 <script lang="ts">
   import Icon from '../components/Icon.svelte';
   import ImportDialog from '../components/ImportDialog.svelte';
+  import Menu from '../components/Menu.svelte';
   import type { PackSummary } from '../lib/api';
   import { languageName, relativeTime } from '../lib/format';
-  import { href, library, refreshPacks } from '../lib/state.svelte';
+  import { api } from '../lib/api';
+  import { openPackDialog, packMenu } from '../lib/packActions.svelte';
+  import { href, library, refreshPacks, toastError } from '../lib/state.svelte';
 
   const official = $derived(library.packs.filter((p) => p.kind === 'official'));
   const own = $derived(library.packs.filter((p) => p.kind === 'remix'));
@@ -51,7 +54,7 @@
   <header>
     <div class="titles">
       <h1>Voice packs</h1>
-      <p>Official packs stay as they are. Your own packs are the ones you change.</p>
+      <p>Official packs stay as they are. Remix one to get your own version to change.</p>
     </div>
     <label class="btn primary">
       <Icon name="upload" size={16} />Import .pkg file
@@ -86,12 +89,16 @@
                   · edited {relativeTime(p.updated)}
                 </span>
               </span>
+              <Menu label="More actions for {p.name}" items={packMenu(p)} />
             </div>
             <div class="progress-block">
               <div class="bar"><div style="width: {(100 * p.changedCount) / Math.max(1, p.soundCount)}%"></div></div>
               <span>{p.changedCount} of {p.soundCount} sounds changed</span>
             </div>
-            <a class="btn primary" href={href.pack(p)}>Open</a>
+            <div class="card-actions">
+              <a class="btn primary" href={href.pack(p)}>Open</a>
+              <a class="btn" href={api.exportUrl(p)} download><Icon name="download" size={16} />Export .pkg</a>
+            </div>
           </article>
         {/each}
       </div>
@@ -105,9 +112,9 @@
         <table class="t">
           <thead>
             <tr>
-              <th scope="col" style="width: 55%">Pack</th>
+              <th scope="col" style="width: 45%">Pack</th>
               <th scope="col" style="width: 15%">Sounds</th>
-              <th scope="col" style="width: 30%" class="right"><span class="visually-hidden">Actions</span></th>
+              <th scope="col" style="width: 40%" class="right"><span class="visually-hidden">Actions</span></th>
             </tr>
           </thead>
           <tbody>
@@ -118,7 +125,13 @@
                   <span class="mono">{p.language ? `${p.language} · ${languageName(p.language)}` : p.slug} · added {relativeTime(p.created)}</span>
                 </th>
                 <td>{p.soundCount}</td>
-                <td class="right"><a class="btn" href={href.pack(p)}>Browse</a></td>
+                <td class="right">
+                  <span class="row-actions">
+                    <a class="btn" href={href.pack(p)}>Browse</a>
+                    <button class="btn primary" onclick={() => openPackDialog('remix', p)}>Remix</button>
+                    <Menu label="More actions for {p.name}" items={packMenu(p)} />
+                  </span>
+                </td>
               </tr>
             {/each}
           </tbody>
@@ -130,6 +143,7 @@
   {#if library.dataDir}
     <p class="footnote">
       <Icon name="folder" size={16} />Everything is saved in <span class="mono">{library.dataDir}</span>
+      <button class="link" onclick={() => api.revealLibrary().catch(toastError)}>Open folder</button>
     </p>
   {/if}
 </main>
@@ -241,6 +255,7 @@
     font-weight: 700;
   }
   .card-titles {
+    flex: 1;
     min-width: 0;
     display: flex;
     flex-direction: column;
@@ -268,6 +283,27 @@
   .bar div {
     height: 100%;
     background: var(--blue);
+  }
+  .card-actions {
+    display: flex;
+    gap: 8px;
+  }
+  .card-actions .btn {
+    flex: 1;
+  }
+  .row-actions {
+    display: inline-flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .link {
+    border: 0;
+    background: none;
+    padding: 0;
+    font: inherit;
+    color: var(--blue-dark);
+    text-decoration: underline;
+    cursor: pointer;
   }
   .table-wrap {
     overflow-x: auto;

@@ -1,5 +1,7 @@
 <script lang="ts">
+  import PackDialogs from './components/PackDialogs.svelte';
   import Sidebar from './components/Sidebar.svelte';
+  import Toasts from './components/Toasts.svelte';
   import Library from './views/Library.svelte';
   import PackEditor from './views/PackEditor.svelte';
   import { loadInfo, refreshPacks, router } from './lib/state.svelte';
@@ -16,6 +18,8 @@
     <Library />
   {/if}
 </div>
+<PackDialogs />
+<Toasts />
 
 <style>
   .layout {

@@ -105,3 +105,31 @@ export function stopPlayback() {
   player.src = '';
   player.time = 0;
 }
+
+// --- Notifications ---
+
+export interface Toast {
+  id: number;
+  text: string;
+  kind: 'info' | 'error';
+}
+
+export const toasts = $state<Toast[]>([]);
+let toastId = 0;
+
+/** Shows a short message at the bottom of the window. */
+export function toast(text: string, kind: Toast['kind'] = 'info') {
+  const id = ++toastId;
+  toasts.push({ id, text, kind });
+  setTimeout(() => dismissToast(id), kind === 'error' ? 8000 : 4000);
+}
+
+export function dismissToast(id: number) {
+  const i = toasts.findIndex((t) => t.id === id);
+  if (i >= 0) toasts.splice(i, 1);
+}
+
+/** Shows an error as a toast. */
+export function toastError(e: unknown) {
+  toast(e instanceof Error ? e.message : String(e), 'error');
+}

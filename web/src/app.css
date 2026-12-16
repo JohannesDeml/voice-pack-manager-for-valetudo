@@ -149,6 +149,74 @@ p {
   white-space: nowrap;
 }
 
+/* Modal dialogs (<dialog class="modal">) */
+dialog.modal {
+  width: min(460px, calc(100vw - 32px));
+  padding: 0;
+  border: 0;
+  border-radius: 20px;
+  color: var(--text);
+  box-shadow: 0 24px 60px rgba(5, 12, 24, 0.35);
+}
+dialog.modal::backdrop {
+  background: rgba(14, 27, 44, 0.5);
+}
+.modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 24px;
+}
+.modal-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 4px;
+}
+.modal-head h2 {
+  font-size: 19px;
+  overflow-wrap: anywhere;
+}
+.modal-head p {
+  font-size: 14px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+.form-error {
+  color: var(--danger);
+  font-size: 14px;
+}
+.btn.danger {
+  border: 0;
+  background: var(--danger);
+  color: #fff;
+  font-weight: 600;
+}
+.btn.danger:hover {
+  background: #8f1c13;
+  color: #fff;
+}
+.icon-btn {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  flex: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;

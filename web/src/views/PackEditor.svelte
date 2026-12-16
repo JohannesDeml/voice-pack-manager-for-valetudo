@@ -1,7 +1,9 @@
 <script lang="ts">
   import Icon from '../components/Icon.svelte';
+  import Menu from '../components/Menu.svelte';
   import { api, type PackDetail, type PackRef } from '../lib/api';
   import { formatDuration, formatRate, languageName } from '../lib/format';
+  import { openPackDialog, packMenu } from '../lib/packActions.svelte';
   import { href, library, player, stopPlayback, togglePlay } from '../lib/state.svelte';
 
   let { packRef }: { packRef: PackRef } = $props();
@@ -23,6 +25,10 @@
     );
     return stopPlayback;
   });
+
+  // The library list is refreshed after renames, so prefer its name.
+  const summary = $derived(pack && (library.packs.find((p) => p.kind === pack!.kind && p.slug === pack!.slug) ?? pack));
+  const name = $derived(summary?.name ?? '');
 
   const categoryTitle = $derived(new Map(pack?.categories.map((c) => [c.id, c.title]) ?? []));
 
@@ -65,15 +71,30 @@
 <main>
   <header>
     <div class="titles">
-      <nav aria-label="Breadcrumb" class="crumbs"><a href={href.library}>Voice packs</a> <span aria-hidden="true">/</span> {pack?.name ?? ''}</nav>
-      <h1>{pack?.name ?? (error ? 'Pack not found' : 'Loading…')}</h1>
+      <nav aria-label="Breadcrumb" class="crumbs"><a href={href.library}>Voice packs</a> <span aria-hidden="true">/</span> {name}</nav>
+      <h1>
+        {name || (error ? 'Pack not found' : 'Loading…')}
+        {#if summary?.kind === 'remix'}
+          <button class="icon-btn" aria-label="Rename {name}" title="Rename" onclick={() => openPackDialog('rename', summary)}>
+            <Icon name="pencil" size={16} />
+          </button>
+        {/if}
+      </h1>
       {#if pack}<p>{subtitle}</p>{/if}
     </div>
-    {#if pack}
-      <label class="search">
-        <Icon name="search" size={16} />
-        <input type="search" placeholder="Search sounds" aria-label="Search sounds" bind:value={query} />
-      </label>
+    {#if summary}
+      <div class="actions">
+        <label class="search">
+          <Icon name="search" size={16} />
+          <input type="search" placeholder="Search sounds" aria-label="Search sounds" bind:value={query} />
+        </label>
+        {#if summary.kind === 'official'}
+          <button class="btn primary" onclick={() => openPackDialog('remix', summary)}><Icon name="copy" size={16} />Remix this pack</button>
+        {:else}
+          <a class="btn" href={api.exportUrl(summary)} download><Icon name="download" size={16} />Export .pkg</a>
+        {/if}
+        <Menu label="More actions for {name}" items={packMenu(summary)} />
+      </div>
     {/if}
   </header>
 
@@ -178,8 +199,17 @@
     text-decoration: none;
   }
   h1 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
     font-size: 28px;
     letter-spacing: -0.01em;
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
   }
   .titles p {
     color: var(--muted);

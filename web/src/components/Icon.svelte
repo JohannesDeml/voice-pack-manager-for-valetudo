@@ -11,6 +11,13 @@
     close: { d: 'M6 6l12 12M18 6 6 18' },
     alert: { d: 'M12 8v5m0 3.5v.5M10.3 3.9 2.6 17.5A2 2 0 0 0 4.3 20.5h15.4a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z' },
     speaker: { d: 'M11 5 6 9H3v6h3l5 4zm4.5 3.5a5 5 0 0 1 0 7m3-10a9 9 0 0 1 0 13' },
+    more: { d: 'M5 10.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm7 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm7 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z', fill: true },
+    mic: { d: 'M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3' },
+    undo: { d: 'M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3' },
+    stop: { d: 'M7 5h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z', fill: true },
+    pencil: { d: 'M4 20h4L19 9l-4-4L4 16z' },
+    download: { d: 'M12 4v12M7 11l5 5 5-5M5 20h14' },
+    copy: { d: 'M9 9h10v10H9zM5 15V5h10' },
   } as const;
   export type IconName = keyof typeof icons;
 </script>
