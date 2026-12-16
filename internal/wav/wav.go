@@ -3,9 +3,11 @@
 package wav
 
 import (
+	"bytes"
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"io"
 )
 
 // Format describes a PCM WAV file.
@@ -30,51 +32,81 @@ func (f Format) String() string {
 	return fmt.Sprintf("%d Hz, %d bit, %d ch", f.SampleRate, f.BitsPerSample, f.Channels)
 }
 
-// ReadFormat parses the header of a PCM WAV file.
+// ReadFormat parses the header of a PCM WAV file held in memory. If the file
+// is cut short, DataSize is what is actually there.
 func ReadFormat(data []byte) (Format, error) {
-	if len(data) < 12 || string(data[:4]) != "RIFF" || string(data[8:12]) != "WAVE" {
-		return Format{}, errors.New("wav: not a RIFF/WAVE file")
+	f, offset, err := parse(bytes.NewReader(data))
+	if err != nil {
+		return Format{}, err
 	}
+	if rest := len(data) - int(offset); f.DataSize > rest {
+		f.DataSize = rest
+	}
+	return f, nil
+}
+
+// Parse reads the header of a PCM WAV file from r, up to the start of the
+// audio data, which it does not read. DataSize is the size the file declares.
+func Parse(r io.Reader) (Format, error) {
+	f, _, err := parse(r)
+	return f, err
+}
+
+// parse returns the format and the offset at which the audio data starts.
+func parse(r io.Reader) (Format, int64, error) {
+	var hdr [12]byte
+	if _, err := io.ReadFull(r, hdr[:]); err != nil || string(hdr[:4]) != "RIFF" || string(hdr[8:12]) != "WAVE" {
+		return Format{}, 0, errors.New("wav: not a RIFF/WAVE file")
+	}
+	offset := int64(12)
 	var f Format
 	haveFmt := false
-	for p := data[12:]; len(p) >= 8; {
-		id, size := string(p[:4]), int(binary.LittleEndian.Uint32(p[4:8]))
-		p = p[8:]
-		if size > len(p) {
-			if id == "data" { // truncated data: report what is there
-				size = len(p)
-			} else {
-				return Format{}, fmt.Errorf("wav: chunk %q is truncated", id)
-			}
+	for {
+		var ch [8]byte
+		if _, err := io.ReadFull(r, ch[:]); err != nil {
+			return Format{}, 0, errors.New("wav: no data chunk")
 		}
+		offset += 8
+		id, size := string(ch[:4]), int64(binary.LittleEndian.Uint32(ch[4:8]))
 		switch id {
+		case "data":
+			if !haveFmt {
+				return Format{}, 0, errors.New("wav: data chunk before fmt chunk")
+			}
+			f.DataSize = int(size)
+			return f, offset, nil
 		case "fmt ":
-			if size < 16 {
-				return Format{}, errors.New("wav: fmt chunk too short")
+			if size < 16 || size > 1024 {
+				return Format{}, 0, fmt.Errorf("wav: fmt chunk has odd size %d", size)
+			}
+			p := make([]byte, size)
+			if _, err := io.ReadFull(r, p); err != nil {
+				return Format{}, 0, errors.New("wav: fmt chunk is truncated")
 			}
 			tag := binary.LittleEndian.Uint16(p[0:2])
 			// 1 is PCM; 0xFFFE (extensible) is accepted as PCM as well.
 			if tag != 1 && tag != 0xFFFE {
-				return Format{}, fmt.Errorf("wav: unsupported encoding %#x, want PCM", tag)
+				return Format{}, 0, fmt.Errorf("wav: unsupported encoding %#x, want PCM", tag)
 			}
 			f.Channels = int(binary.LittleEndian.Uint16(p[2:4]))
 			f.SampleRate = int(binary.LittleEndian.Uint32(p[4:8]))
 			f.BitsPerSample = int(binary.LittleEndian.Uint16(p[14:16]))
 			haveFmt = true
-		case "data":
-			if !haveFmt {
-				return Format{}, errors.New("wav: data chunk before fmt chunk")
+			offset += size
+			if size&1 != 0 { // chunks are padded to an even size
+				if _, err := io.CopyN(io.Discard, r, 1); err != nil {
+					return Format{}, 0, errors.New("wav: no data chunk")
+				}
+				offset++
 			}
-			f.DataSize = size
-			return f, nil
+		default:
+			skip := size + size&1
+			if _, err := io.CopyN(io.Discard, r, skip); err != nil {
+				return Format{}, 0, fmt.Errorf("wav: chunk %q is truncated", id)
+			}
+			offset += skip
 		}
-		size += size & 1 // chunks are padded to an even size
-		if size > len(p) {
-			break
-		}
-		p = p[size:]
 	}
-	return Format{}, errors.New("wav: no data chunk")
 }
 
 // EncodeMono16 returns a 16-bit mono PCM WAV file holding samples.

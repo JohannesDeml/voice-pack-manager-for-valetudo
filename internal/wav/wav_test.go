@@ -1,6 +1,7 @@
 package wav
 
 import (
+	"bytes"
 	"encoding/binary"
 	"testing"
 )
@@ -40,5 +41,22 @@ func TestRejectsNonWAV(t *testing.T) {
 		if _, err := ReadFormat(data); err == nil {
 			t.Errorf("%q accepted", data)
 		}
+	}
+}
+
+// Parse reads only the header: it must work on a stream that ends right
+// after it, and report the declared data size.
+func TestParseHeaderOnly(t *testing.T) {
+	data := EncodeMono16(make([]int16, 1000), 16000)
+	f, err := Parse(bytes.NewReader(data[:44]))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f.DataSize != 2000 || f.SampleRate != 16000 {
+		t.Fatalf("got %+v", f)
+	}
+	// ReadFormat on the same cut-off bytes reports what is there.
+	if f, _ := ReadFormat(data[:44]); f.DataSize != 0 {
+		t.Fatalf("ReadFormat of header only: DataSize %d, want 0", f.DataSize)
 	}
 }
