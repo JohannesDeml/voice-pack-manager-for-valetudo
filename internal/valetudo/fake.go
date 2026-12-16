@@ -33,7 +33,7 @@ type Fake struct {
 	// StayAt100 leaves the status at "installing 100 %" after an install
 	// instead of going back to idle, as some robots may.
 	StayAt100 bool
-	Log  *slog.Logger
+	Log       *slog.Logger
 
 	mu        sync.Mutex
 	status    VoicePackStatus
