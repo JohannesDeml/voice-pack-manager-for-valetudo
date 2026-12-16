@@ -1,9 +1,12 @@
 <script lang="ts">
   import Icon from '../components/Icon.svelte';
   import Menu from '../components/Menu.svelte';
+  import RecordDialog from '../components/RecordDialog.svelte';
   import { api, type PackDetail, type PackRef, type Sound } from '../lib/api';
   import { formatDuration, formatRate, languageName } from '../lib/format';
   import { openPackDialog, packMenu } from '../lib/packActions.svelte';
+  import type { Bounds } from '../lib/audio/dsp';
+  import type { Clip } from '../lib/audio/process';
   import { matchFiles, replaceSound } from '../lib/replace';
   import { href, library, player, refreshPacks, stopPlayback, toast, toastError, togglePlay } from '../lib/state.svelte';
 
@@ -17,6 +20,7 @@
   let dropTarget = $state<string | null>(null); // sound name, or '' for the whole page
   let fileInput = $state<HTMLInputElement>();
   let fileTarget: Sound | null = null;
+  let recordTarget = $state<Sound | null>(null);
 
   $effect(() => {
     const ref = { kind: packRef.kind, slug: packRef.slug };
@@ -25,6 +29,7 @@
     query = '';
     filter = 'all';
     busy = {};
+    recordTarget = null;
     api.getPack(ref).then(
       (p) => (pack = p),
       (e) => (error = e.status === 404 ? 'This pack does not exist (anymore).' : e.message),
@@ -110,6 +115,25 @@
       toast(`“${sound.title}” is the original again`);
       refreshPacks();
     }
+  }
+
+  /** What the record dialog plays as "the original". */
+  function originalUrl(sound: Sound): string {
+    const p = pack!;
+    const baseExists = p.base && library.packs.some((x) => x.kind === p.base!.kind && x.slug === p.base!.slug);
+    return baseExists ? api.soundUrl(p.base!, sound.name) : api.soundUrl(p, sound.name, sound.version);
+  }
+
+  async function saveRecording(sound: Sound, clip: Clip, trim: Bounds) {
+    const p = pack!;
+    busy[sound.name] = true;
+    try {
+      applySound(await replaceSound(p, sound, clip, 'recorded', trim));
+    } finally {
+      delete busy[sound.name];
+    }
+    toast(`Saved your recording of “${sound.title}”`);
+    refreshPacks();
   }
 
   function chooseFile(sound: Sound) {
@@ -280,6 +304,9 @@
               {#if editable}
                 <td class="right">
                   <span class="row-actions">
+                    <button class="btn icon-btn ghost small" disabled={busy[s.name]} title="Record" aria-label="Record {s.title}" onclick={() => (recordTarget = s)}>
+                      <Icon name="mic" size={16} />
+                    </button>
                     <button class="btn icon-btn ghost small" disabled={busy[s.name]} title="Replace with a file" aria-label="Replace {s.title} with a file" onclick={() => chooseFile(s)}>
                       <Icon name="upload" size={16} />
                     </button>
@@ -304,6 +331,17 @@
     </p>
   {/if}
 </main>
+
+{#if pack && recordTarget}
+  {@const s = recordTarget}
+  <RecordDialog
+    title={s.title}
+    soundName={s.name}
+    sampleRate={s.sampleRate}
+    originalUrl={originalUrl(s)}
+    onsave={(clip, trim) => saveRecording(s, clip, trim)}
+    onclose={() => (recordTarget = null)} />
+{/if}
 
 <style>
   main {
