@@ -1,4 +1,5 @@
 <script lang="ts">
+  import CatalogDialog from '../components/CatalogDialog.svelte';
   import Icon from '../components/Icon.svelte';
   import ImportDialog from '../components/ImportDialog.svelte';
   import Menu from '../components/Menu.svelte';
@@ -14,6 +15,7 @@
     library.packs.find((o) => o.kind === p.base?.kind && o.slug === p.base?.slug)?.name;
 
   let importFile = $state<File | null>(null);
+  let catalogOpen = $state(false);
   let dragging = $state(false);
 
   function pick(e: Event) {
@@ -56,10 +58,13 @@
       <h1>Voice packs</h1>
       <p>Official packs stay as they are. Remix one to get your own version to change.</p>
     </div>
-    <label class="btn primary">
-      <Icon name="upload" size={16} />Import .pkg file
-      <input class="visually-hidden" type="file" accept=".pkg,.pck" onchange={pick} />
-    </label>
+    <div class="header-actions">
+      <label class="btn">
+        <Icon name="upload" size={16} />Import .pkg file
+        <input class="visually-hidden" type="file" accept=".pkg,.pck" onchange={pick} />
+      </label>
+      <button class="btn primary" onclick={() => (catalogOpen = true)}><Icon name="download" size={16} />Get official packs</button>
+    </div>
   </header>
 
   {#if library.error}
@@ -70,7 +75,9 @@
     <section class="empty">
       <Icon name="speaker" size={32} />
       <h2>No voice packs yet</h2>
-      <p>Import a pack file such as <span class="mono">de.pkg</span>, or drop it here.</p>
+      <p>Start with an official pack in your language, then remix it with your own sounds.</p>
+      <button class="btn primary" onclick={() => (catalogOpen = true)}><Icon name="download" size={16} />Get official packs</button>
+      <p class="small">Or import a pack file such as <span class="mono">de.pkg</span>, or drop it here.</p>
     </section>
   {/if}
 
@@ -107,7 +114,10 @@
 
   {#if official.length > 0}
     <section>
-      <h2>Official packs</h2>
+      <div class="section-head">
+        <h2>Official packs</h2>
+        <button class="link" onclick={() => (catalogOpen = true)}>Get more official packs</button>
+      </div>
       <div class="table-wrap">
         <table class="t">
           <thead>
@@ -147,6 +157,10 @@
     </p>
   {/if}
 </main>
+
+{#if catalogOpen}
+  <CatalogDialog onclose={() => (catalogOpen = false)} />
+{/if}
 
 {#if importFile}
   {#key importFile}
@@ -193,6 +207,21 @@
   h2 {
     font-size: 18px;
   }
+  .header-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .section-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .section-head .link {
+    font-size: 14px;
+  }
   section {
     display: flex;
     flex-direction: column;
@@ -222,6 +251,10 @@
   .empty p {
     color: var(--text-2);
     font-size: 14px;
+  }
+  .empty p.small {
+    font-size: 13px;
+    color: var(--muted);
   }
   .cards {
     display: grid;

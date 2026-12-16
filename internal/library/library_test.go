@@ -175,3 +175,48 @@ func mustRead(t *testing.T, path string) []byte {
 	}
 	return data
 }
+
+func TestImportOfficialWithSlugAndReplace(t *testing.T) {
+	l := openTemp(t)
+	// A pack without a language, named after its file.
+	p := importDummy(t, l, ImportOptions{Kind: Official, Slug: "feichuan", Name: "Spaceship"})
+	if p.Ref != (Ref{Official, "feichuan"}) || p.Language != "" {
+		t.Fatalf("imported %+v", p)
+	}
+
+	cat := &CatalogInfo{ID: 103, Version: 4, MD5: "abc"}
+	first := importDummy(t, l, ImportOptions{Kind: Official, Language: "de", Name: "German", Catalog: cat})
+	remix, err := l.Remix(first.Ref, "Mine")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	data, err := os.ReadFile(dummyPkg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := l.Import(bytes.NewReader(data), ImportOptions{Kind: Official, Language: "de"}); !errors.Is(err, ErrExists) {
+		t.Fatalf("second import: %v, want ErrExists", err)
+	}
+	updated, err := l.Import(bytes.NewReader(data), ImportOptions{
+		Kind: Official, Language: "de", Name: "German", Catalog: &CatalogInfo{ID: 103, Version: 5}, Replace: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := l.Get(Ref{Official, "de"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Catalog == nil || got.Catalog.Version != 5 || !got.Created.Equal(first.Created) || updated.Slug != "de" {
+		t.Fatalf("after update %+v (catalog %+v)", got, got.Catalog)
+	}
+	// The remix still finds its base.
+	if _, err := l.RevertSound(remix.Ref, "clean_finish.wav"); err != nil {
+		t.Fatalf("revert after update: %v", err)
+	}
+
+	if _, err := l.Import(bytes.NewReader(data), ImportOptions{Kind: Official, Slug: "../x"}); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("bad slug: %v", err)
+	}
+}

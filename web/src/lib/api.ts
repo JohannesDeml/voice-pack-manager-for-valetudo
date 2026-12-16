@@ -49,6 +49,33 @@ export interface Info {
   dataDir: string;
 }
 
+/** An official pack in the catalog of the Roborock app. */
+export interface CatalogEntry {
+  id: number;
+  version: number;
+  language?: string;
+  /** English name, like "German". */
+  name: string;
+  /** The catalog's own title and subtitle, in the voice's language. */
+  title: string;
+  subtitle?: string;
+  slug?: string;
+  /** False for voices built into the robot. */
+  downloadable: boolean;
+  previewable: boolean;
+  /** The official pack in the library made from this entry. */
+  pack?: PackRef;
+  updateAvailable: boolean;
+}
+
+export interface Catalog {
+  entries: CatalogEntry[];
+  fetched: string;
+  /** The catalog could not be fetched; this is the copy saved last time. */
+  offline: boolean;
+  error?: string;
+}
+
 export type ImportOptions =
   | { kind: 'official'; language: string; name?: string; source?: string }
   | { kind: 'remix'; name: string; source?: string };
@@ -117,6 +144,10 @@ export const api = {
       body: wav,
     }),
   revertSound: (r: PackRef, name: string) => request<Sound>(`${soundPath(r, name)}/revert`, { method: 'POST' }),
+
+  catalog: (refresh = false) => request<Catalog>(`/api/catalog${refresh ? '?refresh=1' : ''}`),
+  downloadCatalogPack: (id: number) => request<PackSummary>(`/api/catalog/${id}/download`, { method: 'POST' }),
+  catalogPreviewUrl: (id: number, version: number) => `/api/catalog/${id}/preview?v=${version}`,
 
   importPack(file: Blob, opts: ImportOptions) {
     const q = new URLSearchParams();

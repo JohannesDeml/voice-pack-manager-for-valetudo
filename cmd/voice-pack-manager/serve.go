@@ -10,10 +10,12 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strconv"
 	"time"
 
 	"github.com/johannesdeml/voice-pack-manager-for-valetudo/internal/api"
+	"github.com/johannesdeml/voice-pack-manager-for-valetudo/internal/catalog"
 	"github.com/johannesdeml/voice-pack-manager-for-valetudo/internal/library"
 	"github.com/johannesdeml/voice-pack-manager-for-valetudo/internal/platform"
 	"github.com/johannesdeml/voice-pack-manager-for-valetudo/web"
@@ -30,6 +32,7 @@ func serve(args []string) error {
 	port := fs.Int("port", defaultPort, "port on localhost; 0 picks a free one")
 	noBrowser := fs.Bool("no-browser", false, "don't open the browser")
 	verbose := fs.Bool("v", false, "log every request")
+	catalogURL := fs.String("catalog-url", catalog.DefaultURL, "catalog of official packs; empty turns downloads off")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -58,6 +61,9 @@ func serve(args []string) error {
 		ui = nil
 	}
 	srv := &api.Server{Library: lib, UI: ui, Version: version, Log: log, OpenFolder: platform.OpenFolder}
+	if *catalogURL != "" {
+		srv.Catalog = &catalog.Client{URL: *catalogURL, CacheDir: filepath.Join(lib.Root(), ".cache")}
+	}
 
 	ln, err := net.Listen("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(*port)))
 	if err != nil && *port == defaultPort && !flagSet(fs, "port") {

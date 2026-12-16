@@ -21,6 +21,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/johannesdeml/voice-pack-manager-for-valetudo/internal/catalog"
 	"github.com/johannesdeml/voice-pack-manager-for-valetudo/internal/library"
 	"github.com/johannesdeml/voice-pack-manager-for-valetudo/internal/sounds"
 )
@@ -38,6 +39,8 @@ type Server struct {
 	Log     *slog.Logger
 	// OpenFolder shows a folder in the file manager (platform.OpenFolder).
 	OpenFolder func(path string) error
+	// Catalog lists and downloads official packs; nil turns that off.
+	Catalog *catalog.Client
 }
 
 // Handler returns the server's HTTP handler.
@@ -56,6 +59,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/packs/{kind}/{slug}/sounds/{name}", s.getSound)
 	mux.HandleFunc("PUT /api/packs/{kind}/{slug}/sounds/{name}", s.putSound)
 	mux.HandleFunc("POST /api/packs/{kind}/{slug}/sounds/{name}/revert", s.revertSound)
+	mux.HandleFunc("GET /api/catalog", s.listCatalog)
+	mux.HandleFunc("POST /api/catalog/{id}/download", s.downloadCatalogPack)
+	mux.HandleFunc("GET /api/catalog/{id}/preview", s.catalogPreview)
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "no such API endpoint")
 	})

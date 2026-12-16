@@ -2,8 +2,9 @@
 //
 // Layout of the library folder:
 //
-//	official/<language>/pack.json     official packs, kept as downloaded
-//	official/<language>/sounds/*.wav
+//	official/<slug>/pack.json         official packs, kept as downloaded; the
+//	official/<slug>/sounds/*.wav      slug is the language code, like "de"
+//	                                  (or the file name for packs without one)
 //	remixes/<slug>/pack.json          the user's own packs
 //	remixes/<slug>/sounds/*.wav
 //	.tmp/                             work area; anything left here is junk
@@ -88,7 +89,10 @@ type Meta struct {
 	// Base is the pack a remix was made from, if any.
 	Base *Ref `json:"base,omitempty"`
 	// Source says where the pack came from: a URL or a file name.
-	Source  string    `json:"source,omitempty"`
+	Source string `json:"source,omitempty"`
+	// Catalog identifies an official pack downloaded from the catalog of
+	// official packs, to tell when there is a newer version.
+	Catalog *CatalogInfo `json:"catalog,omitempty"`
 	Created time.Time `json:"created"`
 	Updated time.Time `json:"updated"`
 	// Sounds lists the sounds that are not original, by file name.
@@ -96,6 +100,13 @@ type Meta struct {
 }
 
 const formatVersion = 1
+
+// CatalogInfo is the catalog entry an official pack was downloaded from.
+type CatalogInfo struct {
+	ID      int    `json:"id"`
+	Version int    `json:"version"`
+	MD5     string `json:"md5,omitempty"`
+}
 
 // Pack is a pack in the library.
 type Pack struct {
@@ -270,20 +281,27 @@ func validSoundName(name string) bool {
 
 // ImportOptions describes a pack to import.
 type ImportOptions struct {
-	// Kind is Official (Language required) or Remix (Name required).
+	// Kind is Official (Language or Slug required) or Remix (Name required).
 	Kind     Kind
 	Name     string
 	Language string
+	// Slug is the folder name of an official pack; it defaults to Language.
+	Slug string
 	// Source is shown to the user: where the pack came from.
 	Source string
+	// Catalog is stored with an official pack downloaded from the catalog.
+	Catalog *CatalogInfo
+	// Replace lets an official pack replace one with the same slug (an
+	// update). Remixes made from it then revert to the new sounds.
+	Replace bool
 }
 
 var langRe = regexp.MustCompile(`^[a-z]{2,3}(-[a-z0-9]{2,8})?$`)
 
 // Import reads a voice pack (.pkg) from r and adds it to the library. An
-// official pack goes to official/<language>; a second import of the same
-// language returns ErrExists. A remix gets a folder named after Name, made
-// unique if needed.
+// official pack goes to official/<slug>; a second import with the same slug
+// returns ErrExists unless opts.Replace is set. A remix gets a folder named
+// after Name, made unique if needed.
 func (l *Library) Import(r io.Reader, opts ImportOptions) (*Pack, error) {
 	vp, err := voicepack.Read(r)
 	if err != nil {
@@ -301,15 +319,24 @@ func (l *Library) Import(r io.Reader, opts ImportOptions) (*Pack, error) {
 
 	now := time.Now().UTC().Truncate(time.Second)
 	meta := Meta{FormatVersion: formatVersion, Source: opts.Source, Created: now, Updated: now}
+	var ref Ref
 	switch opts.Kind {
 	case Official:
-		if !langRe.MatchString(opts.Language) {
+		if opts.Language != "" && !langRe.MatchString(opts.Language) {
 			return nil, invalid("language code %q", opts.Language)
 		}
+		ref = Ref{Kind: Official, Slug: opts.Slug}
+		if ref.Slug == "" {
+			ref.Slug = opts.Language
+		}
+		if !ref.Valid() {
+			return nil, invalid("an official pack needs a language code")
+		}
 		meta.Language = opts.Language
-		meta.Name = opts.Name
+		meta.Catalog = opts.Catalog
+		meta.Name = strings.TrimSpace(opts.Name)
 		if meta.Name == "" {
-			meta.Name = strings.ToUpper(opts.Language)
+			meta.Name = strings.ToUpper(ref.Slug)
 		}
 	case Remix:
 		meta.Name = strings.TrimSpace(opts.Name)
@@ -323,11 +350,16 @@ func (l *Library) Import(r io.Reader, opts ImportOptions) (*Pack, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
-	var ref Ref
+	replace := false
 	if opts.Kind == Official {
-		ref = Ref{Kind: Official, Slug: opts.Language}
 		if _, err := os.Stat(l.packDir(ref)); err == nil {
-			return nil, ErrExists
+			if !opts.Replace {
+				return nil, ErrExists
+			}
+			replace = true
+			if old, err := l.Get(ref); err == nil {
+				meta.Created = old.Created
+			}
 		}
 	} else {
 		ref = l.freeSlug(Remix, meta.Name)
@@ -348,6 +380,23 @@ func (l *Library) Import(r io.Reader, opts ImportOptions) (*Pack, error) {
 	}
 	if err := writeJSON(filepath.Join(tmp, "pack.json"), &meta); err != nil {
 		return nil, err
+	}
+	if replace {
+		// Move the old version aside first; put it back if the new one
+		// can't take its place.
+		trash, err := os.MkdirTemp(filepath.Join(l.root, ".tmp"), "replaced-")
+		if err != nil {
+			return nil, err
+		}
+		defer os.RemoveAll(trash)
+		if err := os.Rename(l.packDir(ref), filepath.Join(trash, "pack")); err != nil {
+			return nil, err
+		}
+		if err := os.Rename(tmp, l.packDir(ref)); err != nil {
+			os.Rename(filepath.Join(trash, "pack"), l.packDir(ref))
+			return nil, err
+		}
+		return &Pack{Ref: ref, Meta: meta}, nil
 	}
 	if err := os.Rename(tmp, l.packDir(ref)); err != nil {
 		return nil, err

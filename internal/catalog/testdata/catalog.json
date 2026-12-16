@@ -1,0 +1,34 @@
+{
+    "voice_pkg_version": 1,
+    "voice_list": [
+        {
+            "voice_id": 3, "version": 1, "applicable": ["us"], "lang": "en",
+            "voice_title": "English", "voice_sub_title": "Built in",
+            "voice_pre_listen": "{{base}}/pre_listen/en.wav"
+        },
+        {
+            "voice_id": 1007, "version": 2, "applicable": ["prc"],
+            "voice_title": "Special voice", "voice_sub_title": "No language",
+            "voice_pkg_url": "{{base}}/package/Special_Voice.pkg",
+            "voice_pkg_md5": "{{md5}}",
+            "voice_pre_listen": "{{base}}/pre_listen/special.wav"
+        },
+        {
+            "voice_id": 103, "version": 5, "applicable": ["de"], "lang": "de",
+            "voice_title": "Deutsch", "voice_sub_title": "Deutsch",
+            "voice_pkg_url": "{{base}}/package/de.pkg",
+            "voice_pkg_md5": "{{md5}}",
+            "voice_pre_listen": "{{base}}/pre_listen/de.wav"
+        },
+        {
+            "voice_id": 102, "version": 1, "applicable": ["ru"], "lang": "ru",
+            "voice_title": "Bad checksum",
+            "voice_pkg_url": "{{base}}/package/ru.pkg",
+            "voice_pkg_md5": "00000000000000000000000000000000"
+        },
+        {
+            "voice_id": 9, "version": 1, "lang": "fr", "voice_title": "Elsewhere",
+            "voice_pkg_url": "https://example.com/fr.pkg"
+        }
+    ]
+}

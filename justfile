@@ -31,5 +31,7 @@ build: _node_modules
     go build -trimpath -ldflags "-s -w -X main.version={{version}}" -o dist/ ./cmd/voice-pack-manager
     @echo "Built dist/voice-pack-manager ({{version}})"
 
+# Installs the frontend's dependencies when they are missing. Checks .bin, not
+# the folder: in the dev container node_modules is a volume that exists empty.
 _node_modules:
-    @[ -d web/node_modules ] || (cd web && npm ci)
+    @[ -d web/node_modules/.bin ] || (cd web && npm ci)
