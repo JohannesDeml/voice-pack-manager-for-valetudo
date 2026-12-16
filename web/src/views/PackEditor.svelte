@@ -1,10 +1,11 @@
 <script lang="ts">
   import Icon from '../components/Icon.svelte';
   import Menu from '../components/Menu.svelte';
-  import { api, type PackDetail, type PackRef } from '../lib/api';
+  import { api, type PackDetail, type PackRef, type Sound } from '../lib/api';
   import { formatDuration, formatRate, languageName } from '../lib/format';
   import { openPackDialog, packMenu } from '../lib/packActions.svelte';
-  import { href, library, player, stopPlayback, togglePlay } from '../lib/state.svelte';
+  import { matchFiles, replaceSound } from '../lib/replace';
+  import { href, library, player, refreshPacks, stopPlayback, toast, toastError, togglePlay } from '../lib/state.svelte';
 
   let { packRef }: { packRef: PackRef } = $props();
 
@@ -12,6 +13,10 @@
   let error = $state('');
   let query = $state('');
   let filter = $state('all'); // 'all', 'changed' or a category id
+  let busy = $state<Record<string, boolean>>({});
+  let dropTarget = $state<string | null>(null); // sound name, or '' for the whole page
+  let fileInput = $state<HTMLInputElement>();
+  let fileTarget: Sound | null = null;
 
   $effect(() => {
     const ref = { kind: packRef.kind, slug: packRef.slug };
@@ -19,6 +24,7 @@
     error = '';
     query = '';
     filter = 'all';
+    busy = {};
     api.getPack(ref).then(
       (p) => (pack = p),
       (e) => (error = e.status === 404 ? 'This pack does not exist (anymore).' : e.message),
@@ -65,17 +71,122 @@
     return `${origin} · ${pack.changedCount} of ${pack.soundCount} sounds changed`;
   });
 
+  const editable = $derived(pack?.kind === 'remix');
+
+  function applySound(updated: Sound) {
+    if (!pack) return;
+    const i = pack.sounds.findIndex((s) => s.name === updated.name);
+    if (i >= 0) pack.sounds[i] = updated;
+    pack.changedCount = pack.sounds.filter((s) => s.status !== 'original').length;
+  }
+
+  /** Runs a change to one sound, with the row marked busy. Returns whether it worked. */
+  async function change(sound: Sound, task: () => Promise<Sound>): Promise<boolean> {
+    if (!pack || busy[sound.name]) return false;
+    if (player.src.startsWith(api.soundUrl(pack, sound.name))) stopPlayback();
+    busy[sound.name] = true;
+    try {
+      applySound(await task());
+      return true;
+    } catch (e) {
+      toastError(e instanceof Error ? new Error(`${sound.title}: ${e.message}`) : e);
+      return false;
+    } finally {
+      delete busy[sound.name];
+    }
+  }
+
+  async function replaceFromFile(sound: Sound, file: File) {
+    const p = pack!;
+    if (await change(sound, () => replaceSound(p, sound, file, 'replaced'))) {
+      toast(`Replaced “${sound.title}” with ${file.name}`);
+      refreshPacks();
+    }
+  }
+
+  async function revert(sound: Sound) {
+    const p = pack!;
+    if (await change(sound, () => api.revertSound(p, sound.name))) {
+      toast(`“${sound.title}” is the original again`);
+      refreshPacks();
+    }
+  }
+
+  function chooseFile(sound: Sound) {
+    fileTarget = sound;
+    fileInput?.click();
+  }
+
+  function onFileChosen() {
+    const file = fileInput?.files?.[0];
+    if (file && fileTarget) replaceFromFile(fileTarget, file);
+    if (fileInput) fileInput.value = '';
+    fileTarget = null;
+  }
+
+  // Drag and drop: onto a row replaces that sound; onto the page, files are
+  // matched to sounds by name (e.g. no_power.mp3 replaces no_power.wav).
+  const hasFiles = (e: DragEvent) => e.dataTransfer?.types.includes('Files') ?? false;
+
+  function onDragOver(e: DragEvent, sound?: Sound) {
+    if (!hasFiles(e)) return;
+    e.preventDefault(); // also keeps the browser from opening the file
+    if (e.dataTransfer) e.dataTransfer.dropEffect = editable ? 'copy' : 'none';
+    if (editable) dropTarget = sound && !busy[sound.name] ? sound.name : '';
+  }
+
+  function onDragLeave(e: DragEvent) {
+    // Only when the pointer leaves the window, not when moving between rows.
+    if (!e.relatedTarget) dropTarget = null;
+  }
+
+  async function onDrop(e: DragEvent, sound?: Sound) {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    dropTarget = null;
+    const files = Array.from(e.dataTransfer?.files ?? []);
+    if (!pack || files.length === 0) return;
+    if (!editable) {
+      toast('Official packs stay unchanged. Remix this pack to replace sounds.');
+      return;
+    }
+    if (sound) {
+      if (files.length > 1) toast(`Used ${files[0].name} only: drop one file on a sound.`);
+      await replaceFromFile(sound, files[0]);
+      return;
+    }
+    const { matched, unmatched } = matchFiles(files, pack.sounds);
+    if (matched.length === 0) {
+      toast('No file matches a sound name. Drop a file on a sound to replace it, or name it like the sound (e.g. no_power.mp3).', 'error');
+      return;
+    }
+    const p = pack;
+    let ok = 0;
+    for (const [file, s] of matched) {
+      if (await change(s, () => replaceSound(p, s, file, 'replaced'))) ok++;
+    }
+    refreshPacks();
+    let msg = `Replaced ${ok} of ${matched.length} ${matched.length === 1 ? 'sound' : 'sounds'}`;
+    if (unmatched.length) msg += `. No sound matches ${unmatched.map((f) => f.name).join(', ')}`;
+    toast(msg, ok === matched.length && !unmatched.length ? 'info' : 'error');
+  }
+
   const STATUS_LABEL = { original: 'Original', replaced: 'Replaced', recorded: 'Recorded' } as const;
 </script>
 
-<main>
+<main
+  class:drop-page={dropTarget === ''}
+  ondragover={(e) => onDragOver(e)}
+  ondragleave={onDragLeave}
+  ondrop={(e) => onDrop(e)}>
   <header>
     <div class="titles">
       <nav aria-label="Breadcrumb" class="crumbs"><a href={href.library}>Voice packs</a> <span aria-hidden="true">/</span> {name}</nav>
       <h1>
         {name || (error ? 'Pack not found' : 'Loading…')}
         {#if summary?.kind === 'remix'}
-          <button class="icon-btn" aria-label="Rename {name}" title="Rename" onclick={() => openPackDialog('rename', summary)}>
+          <button class="btn icon-btn ghost small" aria-label="Rename {name}" title="Rename" onclick={() => openPackDialog('rename', summary)}>
             <Icon name="pencil" size={16} />
           </button>
         {/if}
@@ -105,6 +216,8 @@
   {#if pack}
     {#if pack.kind === 'official'}
       <p class="banner info">Official packs stay unchanged, so you can always go back to them. Your changes go into a remix of this pack.</p>
+    {:else}
+      <input type="file" accept="audio/*" class="visually-hidden" tabindex="-1" aria-hidden="true" bind:this={fileInput} onchange={onFileChosen} />
     {/if}
 
     <div class="chips" role="group" aria-label="Filter sounds">
@@ -119,19 +232,24 @@
       <table class="t">
         <thead>
           <tr>
-            <th scope="col" style="width: 8%"><span class="visually-hidden">Play</span></th>
-            <th scope="col" style="width: 44%">Sound</th>
-            <th scope="col" style="width: 22%">Category</th>
-            <th scope="col" style="width: 12%">Length</th>
-            <th scope="col" style="width: 14%">Status</th>
+            <th scope="col" style="width: 64px"><span class="visually-hidden">Play</span></th>
+            <th scope="col">Sound</th>
+            <th scope="col">Category</th>
+            <th scope="col">Length</th>
+            <th scope="col">Status</th>
+            {#if editable}<th scope="col" class="right">Actions</th>{/if}
           </tr>
         </thead>
         <tbody>
           {#each shown as s (s.name)}
-            {@const url = api.soundUrl(pack, s.name)}
+            {@const url = api.soundUrl(pack, s.name, s.version)}
             {@const active = player.src === url}
             {@const playing = active && player.playing}
-            <tr class:active>
+            <tr
+              class:active
+              class:drop={dropTarget === s.name}
+              ondragover={(e) => onDragOver(e, s)}
+              ondrop={(e) => onDrop(e, s)}>
               <td>
                 <button class="play" class:playing aria-label="{playing ? 'Pause' : 'Play'} {s.title}" onclick={() => togglePlay(url)}>
                   <Icon name={playing ? 'pause' : 'play'} size={14} />
@@ -151,20 +269,39 @@
               <td>{categoryTitle.get(s.category) ?? s.category}</td>
               <td>{formatDuration(s.duration)}</td>
               <td>
-                {#if s.formatError}
+                {#if busy[s.name]}
+                  <span class="chip working"><span class="spinner" aria-hidden="true"></span>Working…</span>
+                {:else if s.formatError}
                   <span class="chip warning" title={s.formatError}>Unreadable</span>
                 {:else}
                   <span class="chip {s.status}">{STATUS_LABEL[s.status]}</span>
                 {/if}
               </td>
+              {#if editable}
+                <td class="right">
+                  <span class="row-actions">
+                    <button class="btn icon-btn ghost small" disabled={busy[s.name]} title="Replace with a file" aria-label="Replace {s.title} with a file" onclick={() => chooseFile(s)}>
+                      <Icon name="upload" size={16} />
+                    </button>
+                    <button class="btn icon-btn ghost small" disabled={busy[s.name] || s.status === 'original'} title="Revert to the original" aria-label="Revert {s.title} to the original" onclick={() => revert(s)}>
+                      <Icon name="undo" size={16} />
+                    </button>
+                  </span>
+                </td>
+              {/if}
             </tr>
           {:else}
-            <tr><td colspan="5" class="none">No sounds match “{query}”.</td></tr>
+            <tr><td colspan={editable ? 6 : 5} class="none">No sounds match “{query}”.</td></tr>
           {/each}
         </tbody>
       </table>
     </div>
-    <p class="footnote">Showing {shown.length} of {pack.sounds.length} sounds.</p>
+    <p class="footnote">
+      Showing {shown.length} of {pack.sounds.length} sounds.
+      {#if editable}
+        Drop an audio file on a sound to replace it, or drop several files named like the sounds (e.g. no_power.mp3) anywhere on this page.
+      {/if}
+    </p>
   {/if}
 </main>
 
@@ -324,6 +461,41 @@
   }
   .t tbody tr.active > * {
     background: var(--tint-row);
+  }
+  main.drop-page .t {
+    outline: 2px dashed var(--blue);
+    outline-offset: 4px;
+  }
+  .t tbody tr.drop > * {
+    background: var(--tint);
+    box-shadow: inset 0 2px 0 var(--blue), inset 0 -2px 0 var(--blue);
+  }
+  .right {
+    text-align: right !important;
+  }
+  .row-actions {
+    display: inline-flex;
+    gap: 4px;
+  }
+  .chip.working {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--tint);
+    color: var(--blue-dark);
+  }
+  .spinner {
+    width: 10px;
+    height: 10px;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
   }
   .cell-title {
     display: block;

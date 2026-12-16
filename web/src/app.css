@@ -93,9 +93,22 @@ p {
   background: var(--blue-dark);
   color: #fff;
 }
+.btn.ghost {
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+.btn.ghost:hover {
+  background: var(--tint);
+  color: var(--blue-dark);
+}
 .btn:disabled {
-  opacity: 0.5;
-  cursor: default;
+  opacity: 0.4;
+  pointer-events: none; /* no hover look */
+}
+.btn.icon-btn.small {
+  width: 36px;
+  height: 36px;
 }
 
 .chip {
