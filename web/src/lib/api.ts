@@ -1,0 +1,90 @@
+// Typed client for the Go API (internal/api).
+
+export type Kind = 'official' | 'remix';
+export type SoundStatus = 'original' | 'replaced' | 'recorded';
+
+export interface PackRef {
+  kind: Kind;
+  slug: string;
+}
+
+export interface PackSummary extends PackRef {
+  name: string;
+  language?: string;
+  base?: PackRef;
+  source?: string;
+  created: string;
+  updated: string;
+  soundCount: number;
+  changedCount: number;
+}
+
+export interface Sound {
+  name: string;
+  title: string;
+  category: string;
+  status: SoundStatus;
+  duration: number;
+  sampleRate: number;
+  channels: number;
+  bitsPerSample: number;
+  size: number;
+  formatError?: string;
+}
+
+export interface Category {
+  id: string;
+  title: string;
+}
+
+export interface PackDetail extends PackSummary {
+  sounds: Sound[];
+  categories: Category[];
+}
+
+export interface Info {
+  version: string;
+  dataDir: string;
+}
+
+export type ImportOptions =
+  | { kind: 'official'; language: string; name?: string; source?: string }
+  | { kind: 'remix'; name: string; source?: string };
+
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(path, init);
+  } catch {
+    throw new ApiError('The app is not running. Start Voice Pack Manager again.', 0);
+  }
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new ApiError(body.error ?? res.statusText, res.status);
+  }
+  return res.json() as Promise<T>;
+}
+
+const packPath = (r: PackRef) => `/api/packs/${r.kind}/${encodeURIComponent(r.slug)}`;
+
+export const api = {
+  info: () => request<Info>('/api/info'),
+  listPacks: () => request<PackSummary[]>('/api/packs'),
+  getPack: (r: PackRef) => request<PackDetail>(packPath(r)),
+  soundUrl: (r: PackRef, name: string) => `${packPath(r)}/sounds/${encodeURIComponent(name)}`,
+
+  importPack(file: Blob, opts: ImportOptions) {
+    const q = new URLSearchParams();
+    for (const [k, v] of Object.entries(opts)) if (v) q.set(k, v);
+    return request<PackSummary>(`/api/packs/import?${q}`, { method: 'POST', body: file });
+  },
+};
