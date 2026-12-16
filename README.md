@@ -146,7 +146,7 @@ login, `-no-voice-packs` for a robot without voice pack support).
 | `web/` | Svelte UI; `web/dist` is built into the binary with `go:embed` |
 | `packaging/` | App icon and the macOS `Info.plist` |
 | `scripts/` | Release scripts |
-| `tools/mkicon` | Draws `packaging/icon.png` (`just icon`) |
+| `tools/mkicon` | Draws `packaging/icon.png` (`just icon`) and the Windows icon resources for releases |
 
 ### Test data
 
@@ -199,7 +199,8 @@ Releases are built locally; there is no CI.
 4. Upload the files from `dist/release/<version>/` (not the `macos/`
    folder) to the release.
 
-The Windows program is not signed and has no icon yet.
+The Windows program is not signed, so Windows SmartScreen warns on first
+start (see "Download and install").
 
 ## License
 

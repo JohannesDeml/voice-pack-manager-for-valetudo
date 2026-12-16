@@ -30,7 +30,10 @@ echo "==> Building the UI"
 rm -rf "$out"
 mkdir -p "$out/macos"
 stage="$(mktemp -d)"
-trap 'rm -rf "$stage"' EXIT
+# The Windows icon, as resources the Go linker puts into the .exe.
+syso="cmd/voice-pack-manager/rsrc_windows_amd64.syso cmd/voice-pack-manager/rsrc_windows_arm64.syso"
+trap 'rm -rf "$stage"; rm -f $syso' EXIT
+go run ./tools/mkicon -syso cmd/voice-pack-manager -arch amd64,arm64
 
 readme() {
 	# A short read-me for the archives; the full one is online.

@@ -6,8 +6,10 @@
 *.wav
 !**/testdata/dummy.pkg
 
-# Build output
+# Build output (the .syso files hold the Windows icon; scripts/release.sh
+# makes them)
 /dist/
+/cmd/voice-pack-manager/*.syso
 /voice-pack-manager
 /voice-pack-manager.exe
 

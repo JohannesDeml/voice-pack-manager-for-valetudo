@@ -1,8 +1,10 @@
 // Command mkicon draws the app icon: the speaker of the UI's logo, white on a
 // blue rounded square, with the margins macOS icons have. It writes a PNG of
-// the given size.
+// the given size, or with -syso the icon as Windows resources for the Go
+// linker.
 //
 //	go run ./tools/mkicon -size 1024 -o packaging/icon.png
+//	go run ./tools/mkicon -syso cmd/voice-pack-manager
 package main
 
 import (
@@ -13,12 +15,31 @@ import (
 	"log"
 	"math"
 	"os"
+	"path/filepath"
+	"strings"
 )
 
 func main() {
 	size := flag.Int("size", 1024, "width and height in pixels")
 	out := flag.String("o", "icon.png", "output file")
+	sysoDir := flag.String("syso", "", "write rsrc_windows_<arch>.syso files with the icon into this folder instead")
+	arches := flag.String("arch", "amd64,arm64", "architectures for -syso")
 	flag.Parse()
+
+	if *sysoDir != "" {
+		res := iconResources([]int{16, 24, 32, 48, 64, 128, 256})
+		for _, arch := range strings.Split(*arches, ",") {
+			m, ok := machines[arch]
+			if !ok {
+				log.Fatalf("unknown architecture %q", arch)
+			}
+			file := filepath.Join(*sysoDir, "rsrc_windows_"+arch+".syso")
+			if err := os.WriteFile(file, syso(res, m), 0o644); err != nil {
+				log.Fatal(err)
+			}
+		}
+		return
+	}
 
 	img := render(*size)
 	f, err := os.Create(*out)
