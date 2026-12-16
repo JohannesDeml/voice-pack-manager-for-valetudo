@@ -7,6 +7,7 @@
   import { languageName, relativeTime } from '../lib/format';
   import { api } from '../lib/api';
   import { openPackDialog, packMenu } from '../lib/packActions.svelte';
+  import { openInstall } from '../lib/robot.svelte';
   import { href, library, refreshPacks, toastError } from '../lib/state.svelte';
 
   const official = $derived(library.packs.filter((p) => p.kind === 'official'));
@@ -104,7 +105,7 @@
             </div>
             <div class="card-actions">
               <a class="btn primary" href={href.pack(p)}>Open</a>
-              <a class="btn" href={api.exportUrl(p)} download><Icon name="download" size={16} />Export .pkg</a>
+              <button class="btn" onclick={() => openInstall(p)}><Icon name="robot" size={16} />Install</button>
             </div>
           </article>
         {/each}

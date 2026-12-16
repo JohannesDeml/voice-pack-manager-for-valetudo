@@ -16,8 +16,12 @@ dev: _node_modules
     #!/usr/bin/env bash
     set -euo pipefail
     trap 'kill 0' EXIT
-    go run ./cmd/voice-pack-manager serve --no-browser --port 8737 --data "{{dev_library}}" &
+    go run ./cmd/voice-pack-manager serve --no-browser --port 8737 --data "{{dev_library}}" --config "{{dev_library}}/.config" &
     cd web && npm run dev
+
+# Pretend to be a robot running Valetudo; use 127.0.0.1:8090 as robot address
+fake-robot *args:
+    go run ./cmd/voice-pack-manager fake-robot {{args}}
 
 # Run all tests and checks
 test: _node_modules

@@ -4,6 +4,7 @@
 
 import type { MenuItem } from '../components/Menu.svelte';
 import { api, type PackSummary } from './api';
+import { openInstall } from './robot.svelte';
 import { toastError } from './state.svelte';
 
 export type PackDialogType = 'remix' | 'duplicate' | 'rename' | 'delete';
@@ -29,6 +30,7 @@ export function packMenu(pack: PackSummary): MenuItem[] {
         ]
       : [{ label: 'Remix…', onselect: () => openPackDialog('remix', pack) }];
   items.push(
+    { label: 'Install on robot…', onselect: () => openInstall(pack) },
     { label: 'Show in folder', onselect: () => revealPack(pack) },
     'separator',
     { label: 'Delete…', onselect: () => openPackDialog('delete', pack), danger: true },

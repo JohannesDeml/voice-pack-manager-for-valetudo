@@ -18,6 +18,7 @@ import (
 	"github.com/johannesdeml/voice-pack-manager-for-valetudo/internal/catalog"
 	"github.com/johannesdeml/voice-pack-manager-for-valetudo/internal/library"
 	"github.com/johannesdeml/voice-pack-manager-for-valetudo/internal/platform"
+	"github.com/johannesdeml/voice-pack-manager-for-valetudo/internal/robot"
 	"github.com/johannesdeml/voice-pack-manager-for-valetudo/web"
 )
 
@@ -32,6 +33,7 @@ func serve(args []string) error {
 	port := fs.Int("port", defaultPort, "port on localhost; 0 picks a free one")
 	noBrowser := fs.Bool("no-browser", false, "don't open the browser")
 	verbose := fs.Bool("v", false, "log every request")
+	configDir := fs.String("config", "", "settings folder (default: the system's config folder)")
 	catalogURL := fs.String("catalog-url", catalog.DefaultURL, "catalog of official packs; empty turns downloads off")
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -61,6 +63,18 @@ func serve(args []string) error {
 		ui = nil
 	}
 	srv := &api.Server{Library: lib, UI: ui, Version: version, Log: log, OpenFolder: platform.OpenFolder}
+	if *configDir == "" {
+		d, err := platform.DefaultConfigDir()
+		if err != nil {
+			return err
+		}
+		*configDir = d
+	}
+	srv.Robot = &robot.Installer{
+		Library:  lib,
+		Settings: &robot.Store{Path: filepath.Join(*configDir, "robot.json")},
+		Log:      log,
+	}
 	if *catalogURL != "" {
 		srv.Catalog = &catalog.Client{URL: *catalogURL, CacheDir: filepath.Join(lib.Root(), ".cache")}
 	}

@@ -34,6 +34,20 @@ func DefaultDataDir() (string, error) {
 	return filepath.Join(home, AppName), nil
 }
 
+// DefaultConfigDir returns the folder for settings, like the robot's
+// address: the platform's config folder, not the library, which may be
+// synced to the cloud.
+func DefaultConfigDir() (string, error) {
+	dir, err := os.UserConfigDir()
+	if err != nil {
+		return "", err
+	}
+	if runtime.GOOS == "linux" {
+		return filepath.Join(dir, "voice-pack-manager"), nil
+	}
+	return filepath.Join(dir, AppName), nil
+}
+
 // OpenBrowser opens url in the user's default browser.
 func OpenBrowser(url string) error {
 	var cmd *exec.Cmd

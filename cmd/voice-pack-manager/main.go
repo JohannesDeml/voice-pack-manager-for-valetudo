@@ -33,6 +33,9 @@ func usage() {
   voice-pack-manager unpack <pack.pkg> <folder>   decrypt and extract a voice pack
   voice-pack-manager pack <folder> <pack.pkg>     pack all .wav files of a folder
   voice-pack-manager version
+
+For development:
+  voice-pack-manager fake-robot [-port 8090]      pretend to be a robot running Valetudo
 `)
 }
 
@@ -58,6 +61,8 @@ func run(args []string) error {
 	case "version":
 		fmt.Println(version)
 		return nil
+	case "fake-robot":
+		return fakeRobot(args[1:])
 	default:
 		usage()
 		return fmt.Errorf("unknown command %q", args[0])

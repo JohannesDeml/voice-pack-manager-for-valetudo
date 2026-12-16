@@ -76,6 +76,49 @@ export interface Catalog {
   error?: string;
 }
 
+export interface RobotSettings {
+  address: string;
+  username: string;
+  hasPassword: boolean;
+}
+
+/** Settings to save or try; a missing password keeps the saved one. */
+export interface RobotSettingsInput {
+  address: string;
+  username: string;
+  password?: string;
+}
+
+export interface RobotStatus {
+  name: string;
+  address: string;
+  valetudoVersion: string;
+  voicePacks: boolean;
+  canLocate: boolean;
+  currentLanguage?: string;
+  operation?: string;
+}
+
+export type InstallPhase = 'preparing' | 'connecting' | 'waiting' | 'downloading' | 'installing' | 'done' | 'failed';
+
+export interface InstallJob {
+  id: string;
+  pack: PackRef;
+  packName: string;
+  robot: string;
+  phase: InstallPhase;
+  /** 0 to 1, or -1 if unknown. */
+  progress: number;
+  /** The phase a failed install stopped in. */
+  failedIn?: InstallPhase;
+  error?: string;
+  hint?: string;
+  url?: string;
+  size: number;
+  started: string;
+  finished?: string;
+}
+
 export type ImportOptions =
   | { kind: 'official'; language: string; name?: string; source?: string }
   | { kind: 'remix'; name: string; source?: string };
@@ -84,6 +127,8 @@ export class ApiError extends Error {
   constructor(
     message: string,
     readonly status: number,
+    /** What the user could try, for some errors. */
+    readonly hint = '',
   ) {
     super(message);
   }
@@ -98,7 +143,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   }
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
-    throw new ApiError(body.error ?? res.statusText, res.status);
+    throw new ApiError(body.error ?? res.statusText, res.status, body.hint);
   }
   return res.json() as Promise<T>;
 }
@@ -118,7 +163,7 @@ async function send(path: string, init: RequestInit): Promise<void> {
   });
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
-    throw new ApiError(body.error ?? res.statusText, res.status);
+    throw new ApiError(body.error ?? res.statusText, res.status, body.hint);
   }
 }
 
@@ -148,6 +193,15 @@ export const api = {
   catalog: (refresh = false) => request<Catalog>(`/api/catalog${refresh ? '?refresh=1' : ''}`),
   downloadCatalogPack: (id: number) => request<PackSummary>(`/api/catalog/${id}/download`, { method: 'POST' }),
   catalogPreviewUrl: (id: number, version: number) => `/api/catalog/${id}/preview?v=${version}`,
+
+  robot: () => request<RobotSettings>('/api/robot'),
+  saveRobot: (s: RobotSettingsInput) => request<RobotSettings>('/api/robot', json('PUT', s)),
+  /** Connects to the robot, with the given settings or the saved ones. */
+  checkRobot: (s?: RobotSettingsInput) =>
+    request<RobotStatus>('/api/robot/check', s ? json('POST', s) : { method: 'POST' }),
+  locateRobot: () => send('/api/robot/locate', { method: 'POST' }),
+  install: (r: PackRef) => request<InstallJob>(`${packPath(r)}/install`, { method: 'POST' }),
+  installStatus: () => request<{ job: InstallJob | null }>('/api/install'),
 
   importPack(file: Blob, opts: ImportOptions) {
     const q = new URLSearchParams();

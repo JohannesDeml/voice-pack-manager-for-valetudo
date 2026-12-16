@@ -1,6 +1,10 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
+  import { active, robot } from '../lib/robot.svelte';
   import { href, library, router } from '../lib/state.svelte';
+
+  const robotLabel = $derived(robot.name || robot.settings?.address.replace(/^https?:\/\//, '') || '');
+  const running = $derived(robot.job && active(robot.job) ? robot.job : null);
 
   const ownPacks = $derived(library.packs.filter((p) => p.kind === 'remix'));
   const current = $derived(router.route.name === 'pack' ? router.route : null);
@@ -23,6 +27,23 @@
         class="sub"
         class:active={current?.kind === p.kind && current.slug === p.slug}>{p.name}</a>
     {/each}
+  </div>
+
+  <div class="robot">
+    <button class="robot-btn" onclick={() => (robot.settingsOpen = true)}>
+      <span class="robot-icon"><Icon name="robot" size={18} /></span>
+      <span class="robot-text">
+        <strong>{robotLabel ? 'Robot' : 'Set up your robot'}</strong>
+        <small>{robotLabel || 'To install packs'}</small>
+      </span>
+      <Icon name="settings" size={16} />
+    </button>
+    {#if running}
+      <button class="install-status" onclick={() => (robot.dialogPack = library.packs.find((p) => p.kind === running.pack.kind && p.slug === running.pack.slug) ?? null)}>
+        <span class="spinner" aria-hidden="true"></span>
+        Installing “{running.packName}”…
+      </button>
+    {/if}
   </div>
 
   <div class="saved">
@@ -111,8 +132,64 @@
     color: #fff;
     font-weight: 600;
   }
-  .saved {
+  .robot {
     margin-top: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .robot-btn,
+  .install-status {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 10px 12px;
+    border: 0;
+    border-radius: 12px;
+    background: transparent;
+    color: var(--side-text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .robot-btn:hover,
+  .install-status:hover {
+    background: var(--navy-2);
+    color: #fff;
+  }
+  .robot-icon {
+    width: 32px;
+    height: 32px;
+    flex: none;
+    border-radius: 9px;
+    background: var(--navy-3);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .robot-text {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+  .robot-text strong {
+    font-size: 14px;
+  }
+  .robot-text small {
+    font-size: 12px;
+    color: var(--side-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .install-status {
+    font-size: 13px;
+    color: #b9c7da;
+  }
+  .saved {
     padding: 14px;
     border-radius: 12px;
     background: var(--navy-2);

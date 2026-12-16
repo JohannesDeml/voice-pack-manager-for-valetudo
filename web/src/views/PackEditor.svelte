@@ -5,6 +5,7 @@
   import { api, type PackDetail, type PackRef, type Sound } from '../lib/api';
   import { formatDuration, formatRate, languageName } from '../lib/format';
   import { openPackDialog, packMenu } from '../lib/packActions.svelte';
+  import { openInstall } from '../lib/robot.svelte';
   import type { Bounds } from '../lib/audio/dsp';
   import type { Clip } from '../lib/audio/process';
   import { matchFiles, replaceSound } from '../lib/replace';
@@ -224,9 +225,11 @@
           <input type="search" placeholder="Search sounds" aria-label="Search sounds" bind:value={query} />
         </label>
         {#if summary.kind === 'official'}
+          <button class="btn" onclick={() => openInstall(summary)}><Icon name="robot" size={16} />Install on robot</button>
           <button class="btn primary" onclick={() => openPackDialog('remix', summary)}><Icon name="copy" size={16} />Remix this pack</button>
         {:else}
           <a class="btn" href={api.exportUrl(summary)} download><Icon name="download" size={16} />Export .pkg</a>
+          <button class="btn primary" onclick={() => openInstall(summary)}><Icon name="robot" size={16} />Install on robot</button>
         {/if}
         <Menu label="More actions for {name}" items={packMenu(summary)} />
       </div>

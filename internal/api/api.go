@@ -23,6 +23,7 @@ import (
 
 	"github.com/johannesdeml/voice-pack-manager-for-valetudo/internal/catalog"
 	"github.com/johannesdeml/voice-pack-manager-for-valetudo/internal/library"
+	"github.com/johannesdeml/voice-pack-manager-for-valetudo/internal/robot"
 	"github.com/johannesdeml/voice-pack-manager-for-valetudo/internal/sounds"
 )
 
@@ -41,6 +42,8 @@ type Server struct {
 	OpenFolder func(path string) error
 	// Catalog lists and downloads official packs; nil turns that off.
 	Catalog *catalog.Client
+	// Robot installs packs on the robot; nil turns that off.
+	Robot *robot.Installer
 }
 
 // Handler returns the server's HTTP handler.
@@ -62,6 +65,12 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/catalog", s.listCatalog)
 	mux.HandleFunc("POST /api/catalog/{id}/download", s.downloadCatalogPack)
 	mux.HandleFunc("GET /api/catalog/{id}/preview", s.catalogPreview)
+	mux.HandleFunc("GET /api/robot", s.getRobot)
+	mux.HandleFunc("PUT /api/robot", s.putRobot)
+	mux.HandleFunc("POST /api/robot/check", s.checkRobot)
+	mux.HandleFunc("POST /api/robot/locate", s.locateRobot)
+	mux.HandleFunc("POST /api/packs/{kind}/{slug}/install", s.installPack)
+	mux.HandleFunc("GET /api/install", s.installStatus)
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "no such API endpoint")
 	})

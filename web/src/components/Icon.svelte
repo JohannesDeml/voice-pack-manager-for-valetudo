@@ -18,6 +18,9 @@
     pencil: { d: 'M4 20h4L19 9l-4-4L4 16z' },
     download: { d: 'M12 4v12M7 11l5 5 5-5M5 20h14' },
     copy: { d: 'M9 9h10v10H9zM5 15V5h10' },
+    robot: { d: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm0 4a5 5 0 0 0-5 5M12 7a1 1 0 1 0 0 2 1 1 0 0 0 0-2z' },
+    power: { d: 'M12 3v8M7.1 6.3a7 7 0 1 0 9.8 0' },
+    settings: { d: 'M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4' },
   } as const;
   export type IconName = keyof typeof icons;
 </script>
