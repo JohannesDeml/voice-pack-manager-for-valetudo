@@ -47,6 +47,7 @@ export interface PackDetail extends PackSummary {
 export interface Info {
   version: string;
   dataDir: string;
+  canQuit: boolean;
 }
 
 /** An official pack in the catalog of the Roborock app. */
@@ -201,6 +202,7 @@ export const api = {
     request<RobotStatus>('/api/robot/check', s ? json('POST', s) : { method: 'POST' }),
   locateRobot: () => send('/api/robot/locate', { method: 'POST' }),
   install: (r: PackRef) => request<InstallJob>(`${packPath(r)}/install`, { method: 'POST' }),
+  quit: (force = false) => send(`/api/quit${force ? '?force=1' : ''}`, { method: 'POST' }),
   installStatus: () => request<{ job: InstallJob | null }>('/api/install'),
 
   importPack(file: Blob, opts: ImportOptions) {

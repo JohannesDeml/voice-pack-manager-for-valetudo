@@ -28,6 +28,8 @@ export const library = $state({
   loaded: false,
   error: '',
   dataDir: '',
+  version: '',
+  canQuit: false,
 });
 
 export async function refreshPacks() {
@@ -43,7 +45,10 @@ export async function refreshPacks() {
 
 export async function loadInfo() {
   try {
-    library.dataDir = (await api.info()).dataDir;
+    const info = await api.info();
+    library.dataDir = info.dataDir;
+    library.version = info.version;
+    library.canQuit = info.canQuit;
   } catch {
     // shown through refreshPacks' error
   }

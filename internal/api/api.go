@@ -44,12 +44,22 @@ type Server struct {
 	Catalog *catalog.Client
 	// Robot installs packs on the robot; nil turns that off.
 	Robot *robot.Installer
+	// Presence tracks the open tabs (GET /api/events); nil turns that off.
+	Presence *Presence
+	// Quit closes the app (POST /api/quit); nil turns that off.
+	Quit func()
 }
+
+// AppID is in /api/info, so a second start of the app can tell that the
+// server on its port is the app.
+const AppID = "voice-pack-manager"
 
 // Handler returns the server's HTTP handler.
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/info", s.info)
+	mux.HandleFunc("GET /api/events", s.events)
+	mux.HandleFunc("POST /api/quit", s.quit)
 	mux.HandleFunc("GET /api/packs", s.listPacks)
 	mux.HandleFunc("POST /api/packs/import", s.importPack)
 	mux.HandleFunc("POST /api/library/reveal", s.revealLibrary)
@@ -115,13 +125,17 @@ func isLocalHost(hostport string) bool {
 	return false
 }
 
-type infoJSON struct {
+// InfoJSON is the answer to GET /api/info.
+type InfoJSON struct {
+	App     string `json:"app"`
 	Version string `json:"version"`
 	DataDir string `json:"dataDir"`
+	// CanQuit says whether the UI should offer a Quit button.
+	CanQuit bool `json:"canQuit"`
 }
 
 func (s *Server) info(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, infoJSON{Version: s.Version, DataDir: s.Library.Root()})
+	writeJSON(w, http.StatusOK, InfoJSON{App: AppID, Version: s.Version, DataDir: s.Library.Root(), CanQuit: s.Quit != nil})
 }
 
 type packJSON struct {

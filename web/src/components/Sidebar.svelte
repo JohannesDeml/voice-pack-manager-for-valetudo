@@ -1,7 +1,16 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
+  import ConfirmDialog from './ConfirmDialog.svelte';
+  import { quit } from '../lib/lifecycle.svelte';
   import { active, robot } from '../lib/robot.svelte';
-  import { href, library, router } from '../lib/state.svelte';
+  import { href, library, router, toastError } from '../lib/state.svelte';
+
+  let confirmQuit = $state(false);
+
+  function onQuit() {
+    if (robot.job && active(robot.job)) confirmQuit = true;
+    else quit().catch(toastError);
+  }
 
   const robotLabel = $derived(robot.name || robot.settings?.address.replace(/^https?:\/\//, '') || '');
   const running = $derived(robot.job && active(robot.job) ? robot.job : null);
@@ -52,7 +61,23 @@
       <span class="path" title={library.dataDir}>{library.dataDir}</span>
     {/if}
   </div>
+
+  {#if library.canQuit}
+    <div class="footer">
+      <button class="quit" onclick={onQuit}><Icon name="power" size={16} />Quit app</button>
+      {#if library.version}<span class="version">{library.version}</span>{/if}
+    </div>
+  {/if}
 </nav>
+
+{#if confirmQuit}
+  <ConfirmDialog
+    title="Quit while installing?"
+    message="A voice pack is being installed. The robot downloads it from this computer, so quitting now may stop the install."
+    confirmLabel="Quit anyway"
+    onclose={() => (confirmQuit = false)}
+    onconfirm={() => quit(true)} />
+{/if}
 
 <style>
   .side {
@@ -207,6 +232,37 @@
   .ok {
     color: var(--ok);
     display: flex;
+  }
+  .footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .quit {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 40px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--side-text);
+    font: inherit;
+    font-size: 14px;
+    cursor: pointer;
+  }
+  .quit:hover {
+    background: var(--navy-2);
+    color: #fff;
+  }
+  .version {
+    font-size: 12px;
+    color: var(--side-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .path {
     font-size: 12px;

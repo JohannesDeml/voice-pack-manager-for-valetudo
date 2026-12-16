@@ -21,6 +21,9 @@ import (
 var version = "dev"
 
 func main() {
+	if launchedFromApp(os.Args[1:]) {
+		return
+	}
 	if err := run(os.Args[1:]); err != nil {
 		fmt.Fprintln(os.Stderr, "error:", err)
 		os.Exit(1)

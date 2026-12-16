@@ -93,8 +93,8 @@ type Meta struct {
 	// Catalog identifies an official pack downloaded from the catalog of
 	// official packs, to tell when there is a newer version.
 	Catalog *CatalogInfo `json:"catalog,omitempty"`
-	Created time.Time `json:"created"`
-	Updated time.Time `json:"updated"`
+	Created time.Time    `json:"created"`
+	Updated time.Time    `json:"updated"`
 	// Sounds lists the sounds that are not original, by file name.
 	Sounds map[string]SoundMeta `json:"sounds,omitempty"`
 }

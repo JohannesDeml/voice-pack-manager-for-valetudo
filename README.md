@@ -2,19 +2,20 @@
 
 An easy way to create, modify and install voice packs for your friendly vacuum robot!
 
-This is an independent project and is not affiliated with or endorsed by the Valetudo project.
+This is an independent project and is not affiliated with or endorsed by the
+Valetudo project, Roborock or Xiaomi.
 
 ## Features
-
-What the app will do once finished:
 
 - **One download, nothing to install.** A single program for Windows, macOS
   and Linux. No ffmpeg, ccrypt or Python needed: encryption, packing and
   audio conversion are built in.
-- **Library of voice packs.** Download official Roborock packs, import `.pkg`
-  files from others, and keep everything on disk in a plain folder
-  (`~/Documents/Voice Pack Manager` by default), so nothing gets lost when
-  the app is closed.
+- **Official packs.** Download the voices of the Roborock app (German,
+  French, Spanish, and many more), with a preview to listen to first. A
+  newer version in the catalog shows up as an update.
+- **Library of voice packs.** Import `.pkg` files from others too, and keep
+  everything on disk in a plain folder (`~/Documents/Voice Pack Manager` by
+  default), so nothing gets lost when the app is closed.
 - **Remixes.** Official packs stay untouched; remix one to get your own
   editable copy with its own name. Rename, duplicate, export or delete it.
 - **Listen to every sound** with readable titles and categories
@@ -26,7 +27,72 @@ What the app will do once finished:
   (sample rate, mono, 16 bit), with loudness matched to the original.
 - **Install with one click.** The app serves the pack in your home network
   and tells the robot to install it through the Valetudo API, showing the
-  progress.
+  progress. Then let the robot say something to hear the new voice.
+
+## Download and install
+
+Get the file for your system from the releases page.
+
+| System | File | How to start |
+|---|---|---|
+| macOS 12 or later (Apple Silicon and Intel) | `Voice-Pack-Manager-<version>-macos.dmg` | Open the disk image, drag **Voice Pack Manager** to Applications, start it from there |
+| Windows 10/11 | `Voice-Pack-Manager-<version>-windows-x64.zip` (or `-arm64`) | Unzip, double-click **Voice Pack Manager.exe** |
+| Linux | `voice-pack-manager-<version>-linux-x64.tar.gz` (or `-arm64`) | Unpack, run `./voice-pack-manager` |
+
+The app opens in your web browser. It has no window of its own: the browser
+tab is the app. To quit, click **Quit app** at the bottom left, or just close
+its tabs: it quits by itself a minute later. Starting it again while it runs
+opens a new tab.
+
+On Windows, the first start may show "Windows protected your PC", because
+the program is not signed: click **More info**, then **Run anyway**.
+
+## Using it
+
+1. **Get official packs** and download the pack in your robot's language.
+2. Open it and click **Remix this pack**: you get your own copy to change.
+3. Replace sounds with files (drop them on a sound), or **record** them with
+   the microphone. Listen to each one; revert to the original any time.
+4. Click **Install on robot**. The first time, enter the address you open
+   Valetudo with (like `192.168.1.50`), and its login if you turned one on.
+   The robot downloads the pack from your computer, which takes about a
+   minute.
+
+To go back to the original voice, install the official pack the same way.
+
+The robot needs Valetudo with voice pack support, which most Roborock models
+have; the app tells you when you connect it.
+
+### When the install doesn't work
+
+- **"Can't reach the robot"**: check the address; open it in your browser to
+  see if Valetudo shows up. The robot must be switched on and in the same
+  network as your computer.
+- **"The robot did not download the pack"**: the robot downloads the pack
+  from your computer, so your computer must accept a connection from it.
+  Allow Voice Pack Manager in your firewall when asked (on macOS also allow
+  access to the local network), and don't use a guest network. The pack is
+  served on port 8738 (or a free port if that one is taken), only while
+  an install runs, at an address that can't be guessed.
+- **"Valetudo asks for a login"**: enter the username and password you set
+  in Valetudo under the robot settings in the app (bottom left, **Robot**).
+
+### Where things are kept
+
+| What | Where |
+|---|---|
+| Your packs | `Documents/Voice Pack Manager` (change with `--data <folder>`) |
+| Robot address and login | the system's settings folder: `~/Library/Application Support/Voice Pack Manager` (macOS), `%AppData%\Voice Pack Manager` (Windows), `~/.config/voice-pack-manager` (Linux) |
+| Log | macOS: `~/Library/Logs/Voice Pack Manager.log`; Windows: `log.txt` in the settings folder; Linux: the terminal |
+
+### Command line
+
+```bash
+voice-pack-manager                         # run the app (same as `serve`)
+voice-pack-manager serve -h                # options: library folder, port, ...
+voice-pack-manager unpack de.pkg de/       # decrypt and extract a voice pack
+voice-pack-manager pack de/ my-pack.pkg    # pack all .wav files of a folder
+```
 
 ## Tech stack
 
@@ -38,67 +104,49 @@ What the app will do once finished:
 | Audio | Web Audio API in the browser | Decodes common formats, resamples and records; the converted WAV is sent to the backend, which checks its format |
 | Voice packs | Own implementation of ccrypt (Rijndael-256, CFB) + gzip + tar | No external tools; verified byte for byte against packs made by the real ccrypt |
 | Storage | Plain folders of WAV files plus a small `pack.json` per pack | Easy to back up, inspect and fix by hand; no database |
+| Official packs | The catalog the Roborock app uses (JSON on Xiaomi's file server) | Lists every voice with its pack file and MD5 checksum; downloads are checked against it |
 | Robot | Valetudo REST API (`VoicePackManagementCapability`) | Starts the install and reports its progress |
-
-## Status
-
-Early development. Working so far:
-
-- Import `.pkg` files into the library, as official or custom packs
-- Browse a pack's sounds with titles, categories, length and format, and
-  play them
-- Remix official packs; rename, duplicate, delete and export your packs as
-  `.pkg`, and show them in the file manager
-- Replace sounds with audio files (pick one, or drag and drop onto a sound,
-  or drop several files named like the sounds); revert to the original
-- Record a sound with the microphone and trim it before saving
-- Replacements are converted to the original's format and matched in
-  loudness
-- Unpack and pack voice packs on the command line
-
-Next: downloading official packs, installing on the robot, and app
-packaging.
-
-### Running it
-
-Start `voice-pack-manager` (for example by double-clicking it). It runs a
-small server on your computer and opens the app in your browser. The
-library lives in `~/Documents/Voice Pack Manager` unless you pass
-`--data <folder>`; see `voice-pack-manager serve -h`.
-
-Command-line tools:
-
-```bash
-voice-pack-manager unpack de.pkg de/      # decrypt and extract
-voice-pack-manager pack de/ my-pack.pkg   # pack all .wav files
-```
+| App life cycle | Each open tab keeps a server-sent event stream open | The app knows when its last tab closed and quits by itself; no tray icon or native code needed |
 
 ## Development
 
 Requires Go (see `go.mod`), Node.js and [just](https://github.com/casey/just).
 
 ```bash
-just setup   # install the frontend's dependencies
-just dev     # app with hot reload at http://localhost:5173
-just test    # Go tests, Svelte type check, frontend tests
-just build   # dist/voice-pack-manager with the UI built in
+just setup        # install the frontend's dependencies
+just dev          # app with hot reload at http://localhost:5173
+just fake-robot   # a pretend robot at 127.0.0.1:8090, to try installing
+just test         # Go tests, Svelte type check, frontend tests
+just build        # dist/voice-pack-manager with the UI built in
 ```
 
-`just dev` runs the Go server on port 8737 with a separate library in
-`.dev-library/`, and the Vite dev server, which passes `/api` calls on to Go.
+`just dev` runs the Go server on port 8737 with a separate library and
+settings in `.dev-library/`, and the Vite dev server, which passes `/api`
+calls on to Go. In dev mode the server doesn't quit when tabs close.
+
+`just fake-robot` pretends to be a robot running Valetudo: enter
+`127.0.0.1:8090` as the robot's address and it downloads, checks and
+"installs" packs like a robot would (`-user`/`-password` to require a
+login, `-no-voice-packs` for a robot without voice pack support).
 
 | Path | Purpose |
 |---|---|
-| `cmd/voice-pack-manager` | The program: `serve` (default) and command-line tools |
-| `internal/api` | HTTP API for the UI; localhost only, same-origin checks |
-| `internal/library` | Packs on disk: `official/<lang>/`, `remixes/<slug>/`, each with `sounds/` and `pack.json` |
+| `cmd/voice-pack-manager` | The program: `serve` (default), command-line tools, `fake-robot`, start from the macOS app bundle |
+| `internal/api` | HTTP API for the UI; localhost only, same-origin checks; open tabs and quitting |
+| `internal/library` | Packs on disk: `official/<slug>/`, `remixes/<slug>/`, each with `sounds/` and `pack.json` |
+| `internal/catalog` | The catalog of official packs: list (cached for offline use), download, previews |
+| `internal/robot` | Robot settings and installing: serves the pack in the network, follows the install |
+| `internal/valetudo` | Client for Valetudo's REST API, and the fake robot |
 | `internal/sounds` | Titles and categories for the known sound files |
-| `internal/platform` | OS specifics: data folder, opening the browser |
+| `internal/platform` | OS specifics: data and settings folders, opening the browser |
 | `internal/voicepack` | Voice pack = ccrypt(gzip(tar of WAV files)) |
 | `internal/ccrypt` | Reads and writes the ccrypt file format used by voice packs |
 | `internal/rijndael` | Rijndael block cipher with a 256-bit block (AES only has 128) |
 | `internal/wav` | WAV header parsing and writing |
 | `web/` | Svelte UI; `web/dist` is built into the binary with `go:embed` |
+| `packaging/` | App icon and the macOS `Info.plist` |
+| `scripts/` | Release scripts |
+| `tools/mkicon` | Draws `packaging/icon.png` (`just icon`) |
 
 ### Test data
 
@@ -118,12 +166,41 @@ independent reference (`brew install ccrypt` / `apt install ccrypt`):
 ccrypt -d -K "r0ckrobo#23456" < internal/voicepack/testdata/dummy.pkg | tar tvzf -
 ```
 
-Tests against a real pack run when you point them at one:
+Tests against a real pack and the real catalog run when you ask for them:
 
 ```bash
 VPM_REAL_PKG=/path/de.pkg VPM_REAL_TARGZ=/path/de.tar.gz go test ./...
+VPM_REAL_CATALOG=1 go test ./internal/catalog -run Real -v
 ```
 
 `VPM_REAL_TARGZ` (optional) is the same pack decrypted with the real ccrypt;
 the tests then check that our decryption matches it byte for byte, and that
 re-encrypting reproduces the original pack exactly.
+
+### Releasing
+
+Releases are built locally; there is no CI.
+
+1. Tag the version: `git tag v1.0.0`.
+2. `just release` builds the UI once and the Windows and Linux archives,
+   plus the macOS binaries, into `dist/release/<version>/` with
+   `SHA256SUMS`. It runs on Linux or macOS.
+3. On the Mac, `just release-macos dist/release/<version>/macos` makes the
+   universal app (Apple Silicon and Intel), signs it with your Developer ID
+   certificate (hardened runtime), packs it into a `.dmg`, notarizes and
+   staples it, and adds it to `SHA256SUMS`. One-time setup for notarizing:
+
+   ```bash
+   xcrun notarytool store-credentials vpm-notary --apple-id <apple id> --team-id <team id>
+   ```
+
+   `SKIP_NOTARIZE=1` signs only, `SKIP_SIGN=1` makes an unsigned test build.
+   Without a folder argument it builds the macOS binaries itself.
+4. Upload the files from `dist/release/<version>/` (not the `macos/`
+   folder) to the release.
+
+The Windows program is not signed and has no icon yet.
+
+## License
+
+MIT, see [LICENSE](LICENSE).

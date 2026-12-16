@@ -39,3 +39,15 @@ build: _node_modules
 # the folder: in the dev container node_modules is a volume that exists empty.
 _node_modules:
     @[ -d web/node_modules/.bin ] || (cd web && npm ci)
+
+# Build the release files for Windows and Linux (and macOS binaries) into dist/release/
+release:
+    scripts/release.sh
+
+# On a Mac: build, sign and notarize the macOS app as a .dmg (see the script for setup)
+release-macos *folder:
+    scripts/macos-release.sh {{folder}}
+
+# Redraw the app icon (packaging/icon.png)
+icon:
+    go run ./tools/mkicon -size 1024 -o packaging/icon.png
