@@ -1,0 +1,17 @@
+# Voice packs and their audio are third-party content: never commit them.
+# The only exception is the dummy fixture we generate ourselves (tones only).
+*.pkg
+*.pck
+*.tar.gz
+*.wav
+!**/testdata/dummy.pkg
+
+# Build output
+/dist/
+/voice-pack-manager
+/voice-pack-manager.exe
+
+# OS / editor clutter
+.DS_Store
+Thumbs.db
+.idea/
