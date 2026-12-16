@@ -4,6 +4,42 @@ An easy way to create, modify and install voice packs for your friendly vacuum r
 
 This is an independent project and is not affiliated with or endorsed by the Valetudo project.
 
+## Features
+
+What the app will do once finished:
+
+- **One download, nothing to install.** A single program for Windows, macOS
+  and Linux. No ffmpeg, ccrypt or Python needed: encryption, packing and
+  audio conversion are built in.
+- **Library of voice packs.** Download official Roborock packs, import `.pkg`
+  files from others, and keep everything on disk in a plain folder
+  (`~/Documents/Voice Pack Manager` by default), so nothing gets lost when
+  the app is closed.
+- **Remixes.** Official packs stay untouched; remix one to get your own
+  editable copy with its own name. Rename, duplicate, export or delete it.
+- **Listen to every sound** with readable titles and categories
+  ("Cleaning finished" instead of `clean_finish.wav`).
+- **Replace sounds** by dragging in audio files (WAV, MP3, M4A, …). Files
+  named like a sound replace it directly.
+- **Record with the microphone**: start, stop, cut the start and end, done.
+- **Automatic conversion** to exactly the format of the original sound
+  (sample rate, mono, 16 bit), with loudness matched to the original.
+- **Install with one click.** The app serves the pack in your home network
+  and tells the robot to install it through the Valetudo API, showing the
+  progress.
+
+## Tech stack
+
+| Part | Choice | Why |
+|---|---|---|
+| Backend | Go, standard library only | One small, dependency-free binary per platform that also serves the pack to the robot |
+| Frontend | Svelte 5 + TypeScript, built with Vite | Small bundle, readable components; built into the binary with `go:embed` |
+| UI delivery | Local web server, opened in the default browser | Browsers bring audio decoding and microphone access on every platform, with no extra runtime |
+| Audio | Web Audio API in the browser | Decodes common formats, resamples and records; the converted WAV is sent to the backend, which checks its format |
+| Voice packs | Own implementation of ccrypt (Rijndael-256, CFB) + gzip + tar | No external tools; verified byte for byte against packs made by the real ccrypt |
+| Storage | Plain folders of WAV files plus a small `pack.json` per pack | Easy to back up, inspect and fix by hand; no database |
+| Robot | Valetudo REST API (`VoicePackManagementCapability`) | Starts the install and reports its progress |
+
 ## Status
 
 Early development. The core works: voice packs can be unpacked and packed
