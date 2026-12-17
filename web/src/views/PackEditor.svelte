@@ -8,7 +8,7 @@
   import { openInstall } from '../lib/robot.svelte';
   import type { Bounds } from '../lib/audio/dsp';
   import type { Clip } from '../lib/audio/process';
-  import { matchFiles, replaceSound } from '../lib/replace';
+  import { type DragCheck, checkDraggedTypes, matchFiles, replaceSound } from '../lib/replace';
   import { href, library, player, refreshPacks, stopPlayback, toast, toastError, togglePlay } from '../lib/state.svelte';
 
   let { packRef }: { packRef: PackRef } = $props();
@@ -19,7 +19,10 @@
   let filter = $state('all'); // 'all', 'changed' or a category id
   let busy = $state<Record<string, boolean>>({});
   let dropTarget = $state<string | null>(null); // sound name, or '' for the whole page
+  let dropCheck = $state<DragCheck>('unknown'); // what the dragged files look like
+  let dropMany = $state(false); // several files dragged onto one sound
   let fileInput = $state<HTMLInputElement>();
+  let filesInput = $state<HTMLInputElement>();
   let fileTarget: Sound | null = null;
   let recordTarget = $state<Sound | null>(null);
 
@@ -156,8 +159,16 @@
   function onDragOver(e: DragEvent, sound?: Sound) {
     if (!hasFiles(e)) return;
     e.preventDefault(); // also keeps the browser from opening the file
-    if (e.dataTransfer) e.dataTransfer.dropEffect = editable ? 'copy' : 'none';
-    if (editable) dropTarget = sound && !busy[sound.name] ? sound.name : '';
+    if (sound) e.stopPropagation(); // or the page's handler takes over again
+    const onRow = !!sound && !busy[sound.name];
+    // Only the types are known before the drop, and not in every browser.
+    const types = Array.from(e.dataTransfer?.items ?? [])
+      .filter((i) => i.kind === 'file')
+      .map((i) => i.type);
+    dropCheck = checkDraggedTypes(types, onRow);
+    dropMany = onRow && types.length > 1;
+    if (e.dataTransfer) e.dataTransfer.dropEffect = editable && dropCheck !== 'bad' ? 'copy' : 'none';
+    if (editable) dropTarget = onRow ? sound.name : '';
   }
 
   function onDragLeave(e: DragEvent) {
@@ -176,11 +187,23 @@
       toast('Official packs stay unchanged. Remix this pack to replace sounds.');
       return;
     }
-    if (sound) {
+    if (sound && !busy[sound.name]) {
       if (files.length > 1) toast(`Used ${files[0].name} only: drop one file on a sound.`);
       await replaceFromFile(sound, files[0]);
       return;
     }
+    await replaceMatching(files);
+  }
+
+  function onFilesChosen() {
+    const files = Array.from(filesInput?.files ?? []);
+    if (filesInput) filesInput.value = '';
+    if (files.length) replaceMatching(files);
+  }
+
+  /** Replaces the sounds named like the files (no_power.mp3 → no_power.wav). */
+  async function replaceMatching(files: File[]) {
+    if (!pack) return;
     const { matched, unmatched } = matchFiles(files, pack.sounds);
     if (matched.length === 0) {
       toast('No file matches a sound name. Drop a file on a sound to replace it, or name it like the sound (e.g. no_power.mp3).', 'error');
@@ -201,7 +224,6 @@
 </script>
 
 <main
-  class:drop-page={dropTarget === ''}
   ondragover={(e) => onDragOver(e)}
   ondragleave={onDragLeave}
   ondrop={(e) => onDrop(e)}>
@@ -245,6 +267,7 @@
       <p class="banner info">Official packs stay unchanged, so you can always go back to them. Your changes go into a remix of this pack.</p>
     {:else}
       <input type="file" accept="audio/*" class="visually-hidden" tabindex="-1" aria-hidden="true" bind:this={fileInput} onchange={onFileChosen} />
+      <input type="file" accept="audio/*" multiple class="visually-hidden" tabindex="-1" aria-hidden="true" bind:this={filesInput} onchange={onFilesChosen} />
     {/if}
 
     <div class="chips" role="group" aria-label="Filter sounds">
@@ -255,82 +278,110 @@
       {/each}
     </div>
 
-    <div class="table-wrap">
-      <table class="t">
-        <thead>
-          <tr>
-            <th scope="col" style="width: 64px"><span class="visually-hidden">Play</span></th>
-            <th scope="col">Sound</th>
-            <th scope="col">Category</th>
-            <th scope="col">Length</th>
-            <th scope="col">Status</th>
-            {#if editable}<th scope="col" class="right">Actions</th>{/if}
-          </tr>
-        </thead>
-        <tbody>
-          {#each shown as s (s.name)}
-            {@const url = api.soundUrl(pack, s.name, s.version)}
-            {@const active = player.src === url}
-            {@const playing = active && player.playing}
-            <tr
-              class:active
-              class:drop={dropTarget === s.name}
-              ondragover={(e) => onDragOver(e, s)}
-              ondrop={(e) => onDrop(e, s)}>
-              <td>
-                <button class="play" class:playing aria-label="{playing ? 'Pause' : 'Play'} {s.title}" onclick={() => togglePlay(url)}>
-                  <Icon name={playing ? 'pause' : 'play'} size={14} />
-                </button>
-              </td>
-              <th scope="row">
-                <span class="cell-title">{s.title}</span>
-                {#if active}
-                  <span class="progress">
-                    <span class="track"><span style="width: {(100 * player.time) / (player.duration || s.duration || 1)}%"></span></span>
-                    <span class="mono">{player.time.toFixed(1)} / {s.duration.toFixed(1)} s</span>
-                  </span>
-                {:else}
-                  <span class="mono">{s.name} · {formatRate(s.sampleRate)}</span>
-                {/if}
-              </th>
-              <td>{categoryTitle.get(s.category) ?? s.category}</td>
-              <td>{formatDuration(s.duration)}</td>
-              <td>
-                {#if busy[s.name]}
-                  <span class="chip working"><span class="spinner" aria-hidden="true"></span>Working…</span>
-                {:else if s.formatError}
-                  <span class="chip warning" title={s.formatError}>Unreadable</span>
-                {:else}
-                  <span class="chip {s.status}">{STATUS_LABEL[s.status]}</span>
-                {/if}
-              </td>
-              {#if editable}
-                <td class="right">
-                  <span class="row-actions">
-                    <button class="btn icon-btn ghost small" disabled={busy[s.name]} title="Record" aria-label="Record {s.title}" onclick={() => (recordTarget = s)}>
-                      <Icon name="mic" size={16} />
-                    </button>
-                    <button class="btn icon-btn ghost small" disabled={busy[s.name]} title="Replace with a file" aria-label="Replace {s.title} with a file" onclick={() => chooseFile(s)}>
-                      <Icon name="upload" size={16} />
-                    </button>
-                    <button class="btn icon-btn ghost small" disabled={busy[s.name] || s.status === 'original'} title="Revert to the original" aria-label="Revert {s.title} to the original" onclick={() => revert(s)}>
-                      <Icon name="undo" size={16} />
-                    </button>
-                  </span>
-                </td>
-              {/if}
+    <div class="card">
+      <div class="table-wrap">
+        <table class="t">
+          <thead>
+            <tr>
+              <th scope="col" style="width: 64px"><span class="visually-hidden">Play</span></th>
+              <th scope="col">Sound</th>
+              <th scope="col">Category</th>
+              <th scope="col">Length</th>
+              <th scope="col">Status</th>
+              {#if editable}<th scope="col" class="right">Actions</th>{/if}
             </tr>
-          {:else}
-            <tr><td colspan={editable ? 6 : 5} class="none">No sounds match “{query}”.</td></tr>
-          {/each}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {#each shown as s (s.name)}
+              {@const url = api.soundUrl(pack, s.name, s.version)}
+              {@const active = player.src === url}
+              {@const playing = active && player.playing}
+              {@const over = dropTarget === s.name}
+              <tr
+                class:active
+                class:drop={over}
+                class:drop-bad={over && dropCheck === 'bad'}
+                ondragover={(e) => onDragOver(e, s)}
+                ondrop={(e) => onDrop(e, s)}>
+                <td>
+                  <button class="play" class:playing aria-label="{playing ? 'Pause' : 'Play'} {s.title}" onclick={() => togglePlay(url)}>
+                    <Icon name={playing ? 'pause' : 'play'} size={14} />
+                  </button>
+                </td>
+                <th scope="row">
+                  <span class="cell-title">{s.title}</span>
+                  {#if over}
+                    <span class="drop-hint">
+                      {#if dropCheck === 'bad'}
+                        <Icon name="close" size={14} />Not an audio file
+                      {:else}
+                        <Icon name="upload" size={14} />Drop to replace this sound{dropMany ? ' (only the first file is used)' : ''}
+                      {/if}
+                    </span>
+                  {:else if active}
+                    <span class="progress">
+                      <span class="track"><span style="width: {(100 * player.time) / (player.duration || s.duration || 1)}%"></span></span>
+                      <span class="mono">{player.time.toFixed(1)} / {s.duration.toFixed(1)} s</span>
+                    </span>
+                  {:else}
+                    <span class="mono">{s.name} · {formatRate(s.sampleRate)}</span>
+                  {/if}
+                </th>
+                <td>{categoryTitle.get(s.category) ?? s.category}</td>
+                <td>{formatDuration(s.duration)}</td>
+                <td>
+                  {#if busy[s.name]}
+                    <span class="chip working"><span class="spinner" aria-hidden="true"></span>Working…</span>
+                  {:else if s.formatError}
+                    <span class="chip warning" title={s.formatError}>Unreadable</span>
+                  {:else}
+                    <span class="chip {s.status}">{STATUS_LABEL[s.status]}</span>
+                  {/if}
+                </td>
+                {#if editable}
+                  <td class="right">
+                    <span class="row-actions">
+                      <button class="btn icon-btn ghost small" disabled={busy[s.name]} title="Record" aria-label="Record {s.title}" onclick={() => (recordTarget = s)}>
+                        <Icon name="mic" size={16} />
+                      </button>
+                      <button class="btn icon-btn ghost small" disabled={busy[s.name]} title="Replace with a file" aria-label="Replace {s.title} with a file" onclick={() => chooseFile(s)}>
+                        <Icon name="upload" size={16} />
+                      </button>
+                      <button class="btn icon-btn ghost small" disabled={busy[s.name] || s.status === 'original'} title="Revert to the original" aria-label="Revert {s.title} to the original" onclick={() => revert(s)}>
+                        <Icon name="undo" size={16} />
+                      </button>
+                    </span>
+                  </td>
+                {/if}
+              </tr>
+            {:else}
+              <tr><td colspan={editable ? 6 : 5} class="none">No sounds match “{query}”.</td></tr>
+            {/each}
+          </tbody>
+        </table>
+      </div>
+      {#if editable}
+        {@const over = dropTarget === ''}
+        <div class="dropzone-wrap" class:over>
+          <div class="dropzone" class:over class:bad={over && dropCheck === 'bad'}>
+            <Icon name={over && dropCheck === 'bad' ? 'close' : 'plus'} size={20} />
+            <span>
+              {#if over && dropCheck === 'bad'}
+                These are not audio files
+              {:else if over}
+                Drop to replace the sounds with the same names
+              {:else}
+                Drop audio files named like the sounds (e.g. <span class="mono">no_power.mp3</span>) or
+                <button class="link" onclick={() => filesInput?.click()}>browse</button>
+              {/if}
+            </span>
+          </div>
+        </div>
+      {/if}
     </div>
     <p class="footnote">
       Showing {shown.length} of {pack.sounds.length} sounds.
-      {#if editable}
-        Drop an audio file on a sound to replace it, or drop several files named like the sounds (e.g. no_power.mp3) anywhere on this page.
-      {/if}
+      {#if editable}To replace a single sound, drop a file on its row.{/if}
     </p>
   {/if}
 </main>
@@ -464,6 +515,12 @@
   .chip-btn.active span {
     color: #b9c7da;
   }
+  .card {
+    overflow: clip;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--surface);
+  }
   .table-wrap {
     overflow-x: auto;
   }
@@ -472,9 +529,6 @@
     min-width: 640px;
     border-collapse: separate;
     border-spacing: 0;
-    overflow: clip;
-    border: 1px solid var(--border);
-    border-radius: 14px;
     background: var(--surface);
   }
   .t th,
@@ -503,13 +557,100 @@
   .t tbody tr.active > * {
     background: var(--tint-row);
   }
-  main.drop-page .t {
-    outline: 2px dashed var(--blue);
-    outline-offset: 4px;
+  /* A row files are dragged onto: tinted, with an outline around the row. */
+  .t tbody tr.drop {
+    --drop: var(--blue);
+    --drop-bg: var(--tint);
+  }
+  .t tbody tr.drop-bad {
+    --drop: var(--danger);
+    --drop-bg: #fdecea;
   }
   .t tbody tr.drop > * {
+    background: var(--drop-bg);
+    box-shadow:
+      inset 0 2px 0 var(--drop),
+      inset 0 -2px 0 var(--drop);
+  }
+  .t tbody tr.drop > :first-child {
+    border-radius: 10px 0 0 10px;
+    box-shadow:
+      inset 2px 0 0 var(--drop),
+      inset 0 2px 0 var(--drop),
+      inset 0 -2px 0 var(--drop);
+  }
+  .t tbody tr.drop > :last-child {
+    border-radius: 0 10px 10px 0;
+    box-shadow:
+      inset -2px 0 0 var(--drop),
+      inset 0 2px 0 var(--drop),
+      inset 0 -2px 0 var(--drop);
+  }
+  .drop-hint {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--drop);
+  }
+  .dropzone-wrap {
+    padding: 16px;
+    border-top: 1px solid var(--line);
+    background: var(--surface);
+  }
+  /* While files are dragged over the page, keep the drop area in view. */
+  .dropzone-wrap.over {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+  }
+  .dropzone {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-height: 76px;
+    padding: 12px 20px;
+    border: 2px dashed #cdd6e2;
+    border-radius: 12px;
+    color: var(--muted);
+    font-size: 15px;
+    text-align: center;
+    transition:
+      background 0.12s,
+      border-color 0.12s,
+      color 0.12s;
+  }
+  .dropzone :global(svg) {
+    flex: none;
+  }
+  .dropzone .mono {
+    color: var(--text);
+    font-size: 14px;
+  }
+  .dropzone.over {
+    border-color: var(--blue);
     background: var(--tint);
-    box-shadow: inset 0 2px 0 var(--blue), inset 0 -2px 0 var(--blue);
+    color: var(--blue-dark);
+    font-weight: 600;
+  }
+  .dropzone.bad {
+    border-color: var(--danger);
+    background: #fdecea;
+    color: var(--danger);
+  }
+  .link {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    font-weight: 700;
+    color: var(--blue);
+    cursor: pointer;
+  }
+  .link:hover {
+    text-decoration: underline;
   }
   .right {
     text-align: right !important;

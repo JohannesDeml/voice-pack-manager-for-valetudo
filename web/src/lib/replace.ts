@@ -55,3 +55,28 @@ export async function replaceSound(
   const wav = await prepare(clip, { targetRate: sound.sampleRate, reference, trim });
   return api.putSound(pack as PackRef, sound.name, wav, status);
 }
+
+/**
+ * What can be told about dragged files before they are dropped. Browsers
+ * show only their types then (no names), and some show not even those.
+ *   ok       audio (or a video, whose sound track can be used)
+ *   unknown  no type given: only trying tells
+ *   bad      not audio, such as an image or a text file
+ */
+export type DragCheck = 'ok' | 'unknown' | 'bad';
+
+const AUDIO_CONTAINERS = ['video/mp4', 'video/webm', 'video/ogg', 'video/quicktime', 'application/ogg'];
+
+export function checkFileType(type: string): DragCheck {
+  const t = type.toLowerCase().split(';')[0].trim();
+  if (!t) return 'unknown';
+  return t.startsWith('audio/') || AUDIO_CONTAINERS.includes(t) ? 'ok' : 'bad';
+}
+
+/** Checks the dragged files: the best of them, or only the first. */
+export function checkDraggedTypes(types: string[], firstOnly = false): DragCheck {
+  if (types.length === 0) return 'unknown';
+  const checks = (firstOnly ? types.slice(0, 1) : types).map(checkFileType);
+  if (checks.includes('ok')) return 'ok';
+  return checks.includes('unknown') ? 'unknown' : 'bad';
+}
