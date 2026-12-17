@@ -62,6 +62,6 @@ release:
 release-macos *folder:
     scripts/macos-release.sh {{folder}}
 
-# Redraw the app icon (packaging/icon.png)
+# Remake the macOS icon (packaging/icon-macos.png) after changing docs/icon.png
 icon:
-    go run ./tools/mkicon -size 1024 -o packaging/icon.png
+    go run ./tools/mkicon -macos packaging/icon-macos.png

@@ -1,3 +1,5 @@
+<img src="docs/icon.png" alt="" width="96" align="right">
+
 # Voice Pack Manager for Valetudo
 
 An easy way to create, modify and install voice packs for your friendly vacuum robot!
@@ -144,9 +146,10 @@ login, `-no-voice-packs` for a robot without voice pack support).
 | `internal/rijndael` | Rijndael block cipher with a 256-bit block (AES only has 128) |
 | `internal/wav` | WAV header parsing and writing |
 | `web/` | Svelte UI; `web/dist` is built into the binary with `go:embed` |
-| `packaging/` | App icon and the macOS `Info.plist` |
+| `docs/icon.svg`, `docs/icon.png` | The app icon: its design and the PNG all icon files are made from |
+| `packaging/` | The macOS icon and `Info.plist` |
 | `scripts/` | Release scripts |
-| `tools/mkicon` | Draws `packaging/icon.png` (`just icon`) and the Windows icon resources for releases |
+| `tools/mkicon` | Makes the macOS icon `packaging/icon-macos.png` (`just icon`) and the Windows icon resources for releases from `docs/icon.png` |
 
 ### Test data
 

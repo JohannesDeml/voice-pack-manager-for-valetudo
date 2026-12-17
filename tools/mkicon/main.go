@@ -1,33 +1,51 @@
-// Command mkicon draws the app icon: the speaker of the UI's logo, white on a
-// blue rounded square, with the margins macOS icons have. It writes a PNG of
-// the given size, or with -syso the icon as Windows resources for the Go
-// linker.
+// Command mkicon makes the app's icon files from the design, docs/icon.png
+// (a square PNG, edge to edge; docs/icon.svg is its source):
 //
-//	go run ./tools/mkicon -size 1024 -o packaging/icon.png
+//	go run ./tools/mkicon -macos packaging/icon-macos.png
+//	    the macOS icon: 1024 px, with the transparent margin of Apple's
+//	    icon grid, so it is as big as other apps' icons in the Dock
 //	go run ./tools/mkicon -syso cmd/voice-pack-manager
+//	    the Windows icon, as resources the Go linker puts into the .exe
 package main
 
 import (
 	"flag"
 	"image"
-	"image/color"
+	"image/draw"
 	"image/png"
 	"log"
-	"math"
 	"os"
 	"path/filepath"
 	"strings"
 )
 
 func main() {
-	size := flag.Int("size", 1024, "width and height in pixels")
-	out := flag.String("o", "icon.png", "output file")
-	sysoDir := flag.String("syso", "", "write rsrc_windows_<arch>.syso files with the icon into this folder instead")
+	src := flag.String("src", "docs/icon.png", "the icon design, a square PNG")
+	macos := flag.String("macos", "", "write the macOS icon PNG to this file")
+	sysoDir := flag.String("syso", "", "write rsrc_windows_<arch>.syso files with the icon into this folder")
 	arches := flag.String("arch", "amd64,arm64", "architectures for -syso")
 	flag.Parse()
+	if *macos == "" && *sysoDir == "" {
+		flag.Usage()
+		os.Exit(2)
+	}
+
+	icon, err := load(*src)
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	if *macos != "" {
+		// Apple's grid: on a 1024 canvas the icon's square is 824 wide.
+		canvas := image.NewNRGBA(image.Rect(0, 0, 1024, 1024))
+		draw.Draw(canvas, image.Rect(100, 100, 924, 924), scale(icon, 824), image.Point{}, draw.Src)
+		if err := writePNG(*macos, canvas); err != nil {
+			log.Fatal(err)
+		}
+	}
 
 	if *sysoDir != "" {
-		res := iconResources([]int{16, 24, 32, 48, 64, 128, 256})
+		res := iconResources(icon, []int{16, 24, 32, 48, 64, 128, 256})
 		for _, arch := range strings.Split(*arches, ",") {
 			m, ok := machines[arch]
 			if !ok {
@@ -38,115 +56,105 @@ func main() {
 				log.Fatal(err)
 			}
 		}
-		return
 	}
+}
 
-	img := render(*size)
-	f, err := os.Create(*out)
+func load(name string) (image.Image, error) {
+	f, err := os.Open(name)
 	if err != nil {
-		log.Fatal(err)
+		return nil, err
+	}
+	defer f.Close()
+	img, err := png.Decode(f)
+	if err != nil {
+		return nil, err
+	}
+	if b := img.Bounds(); b.Dx() != b.Dy() {
+		log.Printf("warning: %s is %dx%d, not square; it will be stretched", name, b.Dx(), b.Dy())
+	}
+	return img, nil
+}
+
+func writePNG(name string, img image.Image) error {
+	f, err := os.Create(name)
+	if err != nil {
+		return err
 	}
 	if err := png.Encode(f, img); err != nil {
-		log.Fatal(err)
+		f.Close()
+		return err
 	}
-	if err := f.Close(); err != nil {
-		log.Fatal(err)
-	}
+	return f.Close()
 }
 
-type vec struct{ x, y float64 }
-
-func sub(a, b vec) vec                { return vec{a.x - b.x, a.y - b.y} }
-func dot(a, b vec) float64            { return a.x*b.x + a.y*b.y }
-func length(a vec) float64            { return math.Hypot(a.x, a.y) }
-func clamp(v, lo, hi float64) float64 { return math.Max(lo, math.Min(hi, v)) }
-
-// Shapes are signed distance functions in a 1024×1024 design space:
-// negative inside, positive outside.
-
-func roundedRect(p, center, half vec, r float64) float64 {
-	q := vec{math.Abs(p.x-center.x) - half.x + r, math.Abs(p.y-center.y) - half.y + r}
-	outside := length(vec{math.Max(q.x, 0), math.Max(q.y, 0)})
-	return outside + math.Min(math.Max(q.x, q.y), 0) - r
-}
-
-func segment(p, a, b vec) float64 {
-	pa, ba := sub(p, a), sub(b, a)
-	h := clamp(dot(pa, ba)/dot(ba, ba), 0, 1)
-	return length(sub(pa, vec{ba.x * h, ba.y * h}))
-}
-
-// polygon is the distance to a convex or concave polygon.
-func polygon(p vec, pts []vec) float64 {
-	d := math.Inf(1)
-	inside := false
-	for i, j := 0, len(pts)-1; i < len(pts); j, i = i, i+1 {
-		a, b := pts[i], pts[j]
-		d = math.Min(d, segment(p, a, b))
-		if (a.y > p.y) != (b.y > p.y) && p.x < (b.x-a.x)*(p.y-a.y)/(b.y-a.y)+a.x {
-			inside = !inside
+// scale shrinks (or grows) an image to size×size. Each target pixel is the
+// average of the source area it covers, weighted by overlap and computed with
+// premultiplied alpha, so edges stay smooth and transparent parts don't
+// darken. Done in two passes, across and then down.
+func scale(src image.Image, size int) *image.NRGBA {
+	b := src.Bounds()
+	w, h := b.Dx(), b.Dy()
+	// Premultiplied RGBA as floats, 0..1.
+	px := make([][4]float64, w*h)
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			r, g, bl, a := src.At(b.Min.X+x, b.Min.Y+y).RGBA()
+			px[y*w+x] = [4]float64{float64(r) / 0xffff, float64(g) / 0xffff, float64(bl) / 0xffff, float64(a) / 0xffff}
 		}
 	}
-	if inside {
-		return -d
+	across := make([][4]float64, size*h)
+	for y := 0; y < h; y++ {
+		resample(px[y*w:(y+1)*w], 1, across[y*size:], 1, w, size)
 	}
-	return d
-}
-
-// arc is a stroke along a circle around c with radius r, between the angles
-// ±span (radians, opening to the right), with round caps.
-func arc(p, c vec, r, span, width float64) float64 {
-	v := sub(p, c)
-	ang := math.Atan2(v.y, v.x)
-	if math.Abs(ang) <= span {
-		return math.Abs(length(v)-r) - width/2
+	out := make([][4]float64, size*size)
+	for x := 0; x < size; x++ {
+		resample(across[x:], size, out[x:], size, h, size)
 	}
-	end := func(s float64) vec { return vec{c.x + r*math.Cos(s), c.y + r*math.Sin(s)} }
-	return math.Min(length(sub(p, end(span))), length(sub(p, end(-span)))) - width/2
-}
-
-var (
-	blue  = color.NRGBA{0x1d, 0x6f, 0xe0, 0xff}
-	white = color.NRGBA{0xff, 0xff, 0xff, 0xff}
-)
-
-func render(size int) *image.NRGBA {
 	img := image.NewNRGBA(image.Rect(0, 0, size, size))
-	scale := 1024 / float64(size)
-	const ss = 4 // supersampling per axis
-	// Speaker: a box and a cone, then two sound waves.
-	speaker := []vec{{250, 420}, {370, 420}, {530, 290}, {530, 734}, {370, 604}, {250, 604}}
-	for y := 0; y < size; y++ {
-		for x := 0; x < size; x++ {
-			var bg, fg float64
-			for sy := 0; sy < ss; sy++ {
-				for sx := 0; sx < ss; sx++ {
-					p := vec{(float64(x) + (float64(sx)+0.5)/ss) * scale, (float64(y) + (float64(sy)+0.5)/ss) * scale}
-					if roundedRect(p, vec{512, 512}, vec{412, 412}, 185) <= 0 {
-						bg++
-						d := polygon(p, speaker) - 18 // rounded corners
-						d = math.Min(d, arc(p, vec{540, 512}, 110, 0.85, 56))
-						d = math.Min(d, arc(p, vec{540, 512}, 230, 0.85, 56))
-						if d <= 0 {
-							fg++
-						}
-					}
-				}
-			}
-			n := float64(ss * ss)
-			if bg == 0 {
-				continue
-			}
-			a := bg / n
-			f := fg / math.Max(bg, 1)
-			c := color.NRGBA{
-				R: uint8(float64(blue.R)*(1-f) + float64(white.R)*f),
-				G: uint8(float64(blue.G)*(1-f) + float64(white.G)*f),
-				B: uint8(float64(blue.B)*(1-f) + float64(white.B)*f),
-				A: uint8(255 * a),
-			}
-			img.SetNRGBA(x, y, c)
+	for i, p := range out {
+		a := p[3]
+		if a <= 0 {
+			continue
 		}
+		for c := 0; c < 3; c++ {
+			img.Pix[i*4+c] = to8(p[c] / a)
+		}
+		img.Pix[i*4+3] = to8(a)
 	}
 	return img
+}
+
+// resample maps n source values (every stride-th of src) onto m target
+// values (every dstStride-th of dst) by area averaging. When growing, it
+// takes the nearest source value.
+func resample(src [][4]float64, stride int, dst [][4]float64, dstStride, n, m int) {
+	ratio := float64(n) / float64(m)
+	for i := 0; i < m; i++ {
+		lo, hi := float64(i)*ratio, float64(i+1)*ratio
+		var sum [4]float64
+		var total float64
+		for j := int(lo); j < n && float64(j) < hi; j++ {
+			wgt := min(hi, float64(j+1)) - max(lo, float64(j))
+			if wgt <= 0 {
+				continue
+			}
+			for c := range sum {
+				sum[c] += src[j*stride][c] * wgt
+			}
+			total += wgt
+		}
+		for c := range sum {
+			dst[i*dstStride][c] = sum[c] / total
+		}
+	}
+}
+
+func to8(v float64) uint8 {
+	if v <= 0 {
+		return 0
+	}
+	if v >= 1 {
+		return 255
+	}
+	return uint8(v*255 + 0.5)
 }

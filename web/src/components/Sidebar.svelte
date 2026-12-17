@@ -1,5 +1,6 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
+  import logo from '../assets/icon.svg';
   import ConfirmDialog from './ConfirmDialog.svelte';
   import { quit } from '../lib/lifecycle.svelte';
   import { active, robot, showInstall } from '../lib/robot.svelte';
@@ -21,7 +22,7 @@
 
 <nav class="side" aria-label="Main">
   <a class="brand" href={href.library}>
-    <span class="logo"><Icon name="speaker" size={20} /></span>
+    <img class="logo" src={logo} alt="" width="36" height="36" />
     <span class="brand-text">
       <strong>Voice Pack Manager</strong>
       <small>for Valetudo</small>
@@ -110,13 +111,9 @@
     text-decoration: none;
   }
   .logo {
+    flex: none;
     width: 36px;
     height: 36px;
-    border-radius: 10px;
-    background: var(--blue);
-    display: flex;
-    align-items: center;
-    justify-content: center;
   }
   .brand-text {
     display: flex;

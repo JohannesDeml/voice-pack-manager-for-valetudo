@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/binary"
+	"image"
 	"image/png"
 )
 
@@ -32,15 +33,15 @@ type resource struct {
 	data    []byte
 }
 
-// iconResources renders the icon at each size and returns the RT_ICON
+// iconResources scales the icon to each size and returns the RT_ICON
 // entries (PNG images) and the RT_GROUP_ICON that lists them.
-func iconResources(sizes []int) []resource {
+func iconResources(icon image.Image, sizes []int) []resource {
 	var res []resource
 	var group bytes.Buffer
 	binary.Write(&group, binary.LittleEndian, [3]uint16{0, 1, uint16(len(sizes))})
 	for i, size := range sizes {
 		var buf bytes.Buffer
-		if err := png.Encode(&buf, render(size)); err != nil {
+		if err := png.Encode(&buf, scale(icon, size)); err != nil {
 			panic(err)
 		}
 		id := uint16(i + 1)
