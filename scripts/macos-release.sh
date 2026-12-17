@@ -26,6 +26,22 @@ cd "$(dirname "$0")/.."
 
 [ "$(uname)" = Darwin ] || { echo "error: run this on a Mac" >&2; exit 1; }
 
+# Check the notarization credentials first, not after a few minutes of work.
+if [ "${SKIP_SIGN:-}" != 1 ] && [ "${SKIP_NOTARIZE:-}" != 1 ]; then
+	profile="${NOTARY_PROFILE:-vpm-notary}"
+	if ! xcrun notarytool history --keychain-profile "$profile" >/dev/null 2>&1; then
+		cat >&2 <<-EOF
+		error: the notarytool profile "$profile" is missing or its credentials don't work.
+		Save it once (it asks for an app-specific password from account.apple.com):
+
+		  xcrun notarytool store-credentials $profile --apple-id <apple id> --team-id <team id>
+
+		Or run with SKIP_NOTARIZE=1 to sign only.
+		EOF
+		exit 1
+	fi
+fi
+
 in="${1:-}"
 if [ -z "$in" ]; then
 	version="${VERSION:-$(git describe --tags --always --dirty 2>/dev/null || echo dev)}"
