@@ -6,4 +6,4 @@ package version
 // tags it. Release builds override it with the exact build, such as
 // "0.8.0-2-gabc1234" for two commits after the tag, using
 // -ldflags "-X github.com/johannesdeml/voice-pack-manager-for-valetudo/internal/version.Version=...".
-var Version = "0.8.0"
+var Version = "0.9.0"
