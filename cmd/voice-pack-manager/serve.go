@@ -37,7 +37,7 @@ const startGrace = 5 * time.Minute
 
 func serve(args []string) error {
 	fs := flag.NewFlagSet("serve", flag.ContinueOnError)
-	dataDir := fs.String("data", "", "library folder (default: Documents/"+platform.AppName+")")
+	dataDir := fs.String("data", "", "library folder (default: ~/"+platform.DataDirName+")")
 	configDir := fs.String("config", "", "settings folder (default: the system's config folder)")
 	port := fs.Int("port", defaultPort, "port on localhost; 0 picks a free one")
 	noBrowser := fs.Bool("no-browser", false, "don't open the browser")
@@ -80,6 +80,14 @@ func serve(args []string) error {
 			return err
 		}
 		*dataDir = d
+		// The default used to be Documents/Voice Pack Manager.
+		switch old, err := platform.MoveOldDataDir(d); {
+		case err != nil:
+			log.Warn("could not move the library to its new place; using the old one", "from", old, "to", d, "err", err)
+			*dataDir = old
+		case old != "":
+			log.Info("moved the library to its new place", "from", old, "to", d)
+		}
 	}
 	if abs, err := filepath.Abs(*dataDir); err == nil {
 		*dataDir = abs

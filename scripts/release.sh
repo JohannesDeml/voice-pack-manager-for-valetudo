@@ -44,7 +44,7 @@ Create, change and install voice packs for robot vacuums running Valetudo.
 Start the program; it opens in your web browser. To quit, use "Quit app" in
 the app, or close its browser tabs: it quits by itself a minute later.
 
-Your packs are saved in Documents/Voice Pack Manager.
+Your packs are saved in the folder .voicepacks in your home folder.
 
 This is an independent project and is not affiliated with or endorsed by
 the Valetudo project, Roborock or Xiaomi. MIT License, see LICENSE.txt.

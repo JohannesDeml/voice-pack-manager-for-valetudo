@@ -16,7 +16,7 @@ Valetudo project, Roborock or Xiaomi.
   French, Spanish, and many more), with a preview to listen to first. A
   newer version in the catalog shows up as an update.
 - **Library of voice packs.** Import `.pkg` files from others too, and keep
-  everything on disk in a plain folder (`~/Documents/Voice Pack Manager` by
+  everything on disk in a plain folder (`~/.voicepacks` by
   default), so nothing gets lost when the app is closed.
 - **Remixes.** Official packs stay untouched; remix one to get your own
   editable copy with its own name. Rename, duplicate, export or delete it.
@@ -83,7 +83,7 @@ have; the app tells you when you connect it.
 
 | What | Where |
 |---|---|
-| Your packs | `Documents/Voice Pack Manager` (change with `--data <folder>`) |
+| Your packs | `~/.voicepacks`, the hidden folder `.voicepacks` in your home folder (change with `--data <folder>`; libraries in the old place, `Documents/Voice Pack Manager`, are moved there on first start) |
 | Robot address and login | the system's settings folder: `~/Library/Application Support/Voice Pack Manager` (macOS), `%AppData%\Voice Pack Manager` (Windows), `~/.config/voice-pack-manager` (Linux) |
 | Log | macOS: `~/Library/Logs/Voice Pack Manager.log`; Windows: `log.txt` in the settings folder; Linux: the terminal |
 

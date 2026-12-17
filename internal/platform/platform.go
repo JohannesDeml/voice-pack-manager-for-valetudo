@@ -4,6 +4,7 @@ package platform
 
 import (
 	"errors"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -13,25 +14,52 @@ import (
 // AppName is the folder name used for the app's data.
 const AppName = "Voice Pack Manager"
 
-// DefaultDataDir returns the default library folder: "Voice Pack Manager" in
-// the user's Documents folder, so recordings are easy to find and back up.
-// Without a Documents folder (some Linux setups) it falls back to the
-// platform's data directory.
+// DataDirName is the library folder's name in the home folder.
+const DataDirName = ".voicepacks"
+
+// DefaultDataDir returns the default library folder, ~/.voicepacks.
 func DefaultDataDir() (string, error) {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return "", err
 	}
-	if info, err := os.Stat(filepath.Join(home, "Documents")); err == nil && info.IsDir() {
-		return filepath.Join(home, "Documents", AppName), nil
+	return filepath.Join(home, DataDirName), nil
+}
+
+// OldDataDirs returns where older versions kept the library by default.
+func OldDataDirs() []string {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return nil
 	}
+	dirs := []string{filepath.Join(home, "Documents", AppName), filepath.Join(home, AppName)}
 	if runtime.GOOS == "linux" {
 		if x := os.Getenv("XDG_DATA_HOME"); x != "" {
-			return filepath.Join(x, "voice-pack-manager"), nil
+			dirs = append(dirs, filepath.Join(x, "voice-pack-manager"))
 		}
-		return filepath.Join(home, ".local", "share", "voice-pack-manager"), nil
+		dirs = append(dirs, filepath.Join(home, ".local", "share", "voice-pack-manager"))
 	}
-	return filepath.Join(home, AppName), nil
+	return dirs
+}
+
+// MoveOldDataDir moves a library from an old default place to dir, if dir
+// doesn't exist yet. It returns the folder it moved, if any. When moving
+// fails (say, the old folder is on another drive), the error says so and
+// the library stays where it was.
+func MoveOldDataDir(dir string) (string, error) {
+	if _, err := os.Lstat(dir); !errors.Is(err, fs.ErrNotExist) {
+		return "", nil // there already, or can't tell: leave everything alone
+	}
+	for _, old := range OldDataDirs() {
+		if info, err := os.Stat(old); err != nil || !info.IsDir() {
+			continue
+		}
+		if err := os.Rename(old, dir); err != nil {
+			return old, err
+		}
+		return old, nil
+	}
+	return "", nil
 }
 
 // DefaultConfigDir returns the folder for settings, like the robot's
