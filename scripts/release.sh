@@ -4,31 +4,31 @@
 #
 #   scripts/release.sh            (or: just release)
 #
-# Output in dist/release/<version>/:
+# The version is the latest "v1.2.3" git tag, or $VERSION (see
+# release-common.sh). Output in dist/release/<YYYY-MM-DD>-<version>/, the
+# files to upload:
 #   Voice-Pack-Manager-<version>-windows-x64.zip     Voice Pack Manager.exe
 #   Voice-Pack-Manager-<version>-windows-arm64.zip
 #   voice-pack-manager-<version>-linux-x64.tar.gz    voice-pack-manager
 #   voice-pack-manager-<version>-linux-arm64.tar.gz
-#   macos/voice-pack-manager-{arm64,amd64}           input for macos-release.sh
 #   SHA256SUMS
+# and in dist/build/<version>/macos/ the macOS binaries for macos-release.sh.
 set -euo pipefail
 export COPYFILE_DISABLE=1 # no ._ files in archives made on a Mac
 cd "$(dirname "$0")/.."
 
-version="${VERSION:-$(git describe --tags --always --dirty 2>/dev/null || echo dev)}"
-version="${version#v}"
-out="dist/release/$version"
+. scripts/release-common.sh
+version="$(release_version)"
+out="$(release_dir "$version")"
+macos="$(build_dir "$version")/macos"
 ldflags="-s -w -X main.version=$version"
-
-if [[ "$version" == *dirty* ]]; then
-	echo "warning: building from a working tree with uncommitted changes ($version)" >&2
-fi
 
 echo "==> Building the UI"
 (cd web && { [ -d node_modules/.bin ] || npm ci; } && npm run build)
 
-rm -rf "$out"
-mkdir -p "$out/macos"
+# Rebuilding a version replaces its files but keeps a .dmg made earlier.
+mkdir -p "$out" "$macos"
+rm -f "$out"/*.zip "$out"/*.tar.gz "$out/SHA256SUMS" "$macos"/voice-pack-manager-*
 stage="$(mktemp -d)"
 # The Windows icon, as resources the Go linker puts into the .exe.
 syso="cmd/voice-pack-manager/rsrc_windows_amd64.syso cmd/voice-pack-manager/rsrc_windows_arm64.syso"
@@ -79,14 +79,14 @@ for arch in amd64 arm64; do
 	tar -C "$(dirname "$dir")" -czf "$out/voice-pack-manager-$version-linux-$name.tar.gz" "$(basename "$dir")"
 
 	# macOS: signed and packed on a Mac by scripts/macos-release.sh.
-	build darwin "$arch" "$out/macos/voice-pack-manager-$arch"
+	build darwin "$arch" "$macos/voice-pack-manager-$arch"
 done
 
 sha256() { if command -v sha256sum >/dev/null; then sha256sum "$@"; else shasum -a 256 "$@"; fi; }
-(cd "$out" && sha256 ./*.zip ./*.tar.gz | sed 's| \./| |' >SHA256SUMS)
+(cd "$out" && shopt -s nullglob && sha256 ./*.zip ./*.tar.gz ./*.dmg | sed 's| \./| |' >SHA256SUMS)
 
 echo
 echo "Release files for $version in $out:"
 ls -l "$out"
 echo
-echo "Next, on a Mac: scripts/macos-release.sh $out/macos"
+echo "Next, on a Mac: just release-macos $macos"

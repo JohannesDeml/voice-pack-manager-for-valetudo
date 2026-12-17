@@ -40,7 +40,7 @@ build: _node_modules
 _node_modules:
     @[ -d web/node_modules/.bin ] || (cd web && npm ci)
 
-# Build the release files for Windows and Linux (and macOS binaries) into dist/release/
+# Build the release files for Windows and Linux into dist/release/<date>-<version>/ (version from the v… git tag)
 release:
     scripts/release.sh
 

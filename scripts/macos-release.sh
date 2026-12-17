@@ -2,7 +2,7 @@
 # Makes the signed and notarized macOS app on a Mac, from the binaries that
 # scripts/release.sh built (or builds them itself if no folder is given).
 #
-#   scripts/macos-release.sh [dist/release/<version>/macos]
+#   scripts/macos-release.sh [dist/build/<version>/macos]
 #   (or: just release-macos)
 #
 # Needs Xcode's command-line tools and, for signing, a "Developer ID
@@ -19,12 +19,15 @@
 #   SKIP_NOTARIZE=1 sign only (for a quick local test)
 #   SKIP_SIGN=1     neither sign nor notarize (ad-hoc signature)
 #
-# Output next to the binaries' folder:
+# Output in dist/release/<YYYY-MM-DD>-<version>/ (the folder release.sh made
+# for that version, if there is one):
 #   Voice-Pack-Manager-<version>-macos.dmg   the app, for arm64 and x86_64
+# The version is the latest "v1.2.3" git tag, or $VERSION.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 [ "$(uname)" = Darwin ] || { echo "error: run this on a Mac" >&2; exit 1; }
+. scripts/release-common.sh
 
 # Check the notarization credentials first, not after a few minutes of work.
 if [ "${SKIP_SIGN:-}" != 1 ] && [ "${SKIP_NOTARIZE:-}" != 1 ]; then
@@ -44,9 +47,8 @@ fi
 
 in="${1:-}"
 if [ -z "$in" ]; then
-	version="${VERSION:-$(git describe --tags --always --dirty 2>/dev/null || echo dev)}"
-	version="${version#v}"
-	in="dist/release/$version/macos"
+	version="$(release_version)"
+	in="$(build_dir "$version")/macos"
 	echo "==> Building the UI and the macOS binaries"
 	(cd web && { [ -d node_modules/.bin ] || npm ci; } && npm run build)
 	mkdir -p "$in"
@@ -56,8 +58,10 @@ if [ -z "$in" ]; then
 	done
 fi
 in="$(cd "$in" && pwd)"
-out="$(dirname "$in")"
 version="$("$in/voice-pack-manager-arm64" version 2>/dev/null || "$in/voice-pack-manager-amd64" version)"
+out="$(release_dir "$version")"
+mkdir -p "$out"
+out="$(cd "$out" && pwd)"
 # CFBundleShortVersionString wants numbers: "1.2.0" from "1.2.0-3-gabc".
 short="$(echo "$version" | sed -E 's/^([0-9]+(\.[0-9]+)*).*/\1/')"
 [[ "$short" =~ ^[0-9] ]] || short="0.0.0"

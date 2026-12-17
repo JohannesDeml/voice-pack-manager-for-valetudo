@@ -181,23 +181,26 @@ re-encrypting reproduces the original pack exactly.
 
 Releases are built locally; there is no CI.
 
-1. Tag the version: `git tag v1.0.0`.
-2. `just release` builds the UI once and the Windows and Linux archives,
-   plus the macOS binaries, into `dist/release/<version>/` with
-   `SHA256SUMS`. It runs on Linux or macOS.
-3. On the Mac, `just release-macos dist/release/<version>/macos` makes the
-   universal app (Apple Silicon and Intel), signs it with your Developer ID
-   certificate (hardened runtime), packs it into a `.dmg`, notarizes and
-   staples it, and adds it to `SHA256SUMS`. One-time setup for notarizing:
+1. Tag the version: `git tag v0.8.0`. The scripts take the version from the
+   latest `v…` tag (commits after it give e.g. `0.8.0-2-gabc1234`), or from
+   `VERSION=0.8.0`.
+2. `just release` builds the UI once and the Windows and Linux archives into
+   `dist/release/<YYYY-MM-DD>-<version>/` (e.g. `2026-12-17-0.8.0/`) with
+   `SHA256SUMS`, and the macOS binaries into `dist/build/<version>/macos/`.
+   It runs on Linux or macOS. Rebuilding a version reuses its folder.
+3. On the Mac, `just release-macos` builds the macOS binaries itself (or give
+   it `dist/build/<version>/macos`), makes the universal app (Apple Silicon
+   and Intel), signs it with your Developer ID certificate (hardened
+   runtime), packs it into a `.dmg`, notarizes and staples it, and puts it
+   into the same release folder, adding it to `SHA256SUMS`. One-time setup
+   for notarizing:
 
    ```bash
    xcrun notarytool store-credentials vpm-notary --apple-id <apple id> --team-id <team id>
    ```
 
    `SKIP_NOTARIZE=1` signs only, `SKIP_SIGN=1` makes an unsigned test build.
-   Without a folder argument it builds the macOS binaries itself.
-4. Upload the files from `dist/release/<version>/` (not the `macos/`
-   folder) to the release.
+4. Upload everything in `dist/release/<YYYY-MM-DD>-<version>/`.
 
 The Windows program is not signed, so Windows SmartScreen warns on first
 start (see "Download and install").
