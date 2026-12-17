@@ -21,7 +21,7 @@ cd "$(dirname "$0")/.."
 version="$(release_version)"
 out="$(release_dir "$version")"
 macos="$(build_dir "$version")/macos"
-ldflags="-s -w -X main.version=$version"
+ldflags="-s -w -X $version_var=$version"
 
 echo "==> Building the UI"
 (cd web && { [ -d node_modules/.bin ] || npm ci; } && npm run build)

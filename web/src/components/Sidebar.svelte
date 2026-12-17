@@ -62,10 +62,12 @@
     {/if}
   </div>
 
-  {#if library.canQuit}
+  {#if library.version || library.canQuit}
     <div class="footer">
-      <button class="quit" onclick={onQuit}><Icon name="power" size={16} />Quit app</button>
-      {#if library.version}<span class="version">{library.version}</span>{/if}
+      {#if library.version}<span class="version" title="Voice Pack Manager {library.version}">Version {library.version}</span>{/if}
+      {#if library.canQuit}
+        <button class="quit" onclick={onQuit}><Icon name="power" size={16} />Quit app</button>
+      {/if}
     </div>
   {/if}
 </nav>
@@ -235,9 +237,9 @@
   }
   .footer {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
   }
   .quit {
     display: inline-flex;
@@ -258,6 +260,8 @@
     color: #fff;
   }
   .version {
+    max-width: 100%;
+    padding: 0 12px;
     font-size: 12px;
     color: var(--side-muted);
     overflow: hidden;

@@ -54,7 +54,7 @@ if [ -z "$in" ]; then
 	mkdir -p "$in"
 	for arch in arm64 amd64; do
 		CGO_ENABLED=0 GOOS=darwin GOARCH=$arch go build -trimpath \
-			-ldflags "-s -w -X main.version=$version" -o "$in/voice-pack-manager-$arch" ./cmd/voice-pack-manager
+			-ldflags "-s -w -X $version_var=$version" -o "$in/voice-pack-manager-$arch" ./cmd/voice-pack-manager
 	done
 fi
 in="$(cd "$in" && pwd)"

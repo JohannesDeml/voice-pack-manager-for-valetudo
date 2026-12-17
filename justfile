@@ -2,7 +2,6 @@
 
 # Library used during development, so your real packs stay untouched.
 dev_library := env_var_or_default("VPM_DATA", ".dev-library")
-version := `git describe --tags --always --dirty 2>/dev/null || echo dev`
 
 default:
     @just --list
@@ -31,16 +30,31 @@ test: _node_modules
 
 # Build the UI and a binary with it built in, into dist/
 build: _node_modules
-    cd web && npm run build
-    go build -trimpath -ldflags "-s -w -X main.version={{version}}" -o dist/ ./cmd/voice-pack-manager
-    @echo "Built dist/voice-pack-manager ({{version}})"
+    #!/usr/bin/env bash
+    set -euo pipefail
+    . scripts/release-common.sh
+    version="$(release_version)"
+    (cd web && npm run build)
+    go build -trimpath -ldflags "-s -w -X $version_var=$version" -o dist/ ./cmd/voice-pack-manager
+    echo "Built dist/voice-pack-manager ($version)"
 
 # Installs the frontend's dependencies when they are missing. Checks .bin, not
 # the folder: in the dev container node_modules is a volume that exists empty.
 _node_modules:
     @[ -d web/node_modules/.bin ] || (cd web && npm ci)
 
-# Build the release files for Windows and Linux into dist/release/<date>-<version>/ (version from the v… git tag)
+# Set the app's version (e.g. 0.9.0): commits it and tags the commit v0.9.0
+set-version new:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    . scripts/release-common.sh
+    set_version "{{new}}"
+
+# Show the version a build would get now
+version:
+    @bash -c '. scripts/release-common.sh; release_version'
+
+# Build the release files for Windows and Linux into dist/release/<date>-<version>/
 release:
     scripts/release.sh
 

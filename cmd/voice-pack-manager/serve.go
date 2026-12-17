@@ -22,6 +22,7 @@ import (
 	"github.com/johannesdeml/voice-pack-manager-for-valetudo/internal/library"
 	"github.com/johannesdeml/voice-pack-manager-for-valetudo/internal/platform"
 	"github.com/johannesdeml/voice-pack-manager-for-valetudo/internal/robot"
+	"github.com/johannesdeml/voice-pack-manager-for-valetudo/internal/version"
 	"github.com/johannesdeml/voice-pack-manager-for-valetudo/web"
 )
 
@@ -131,7 +132,7 @@ func serve(args []string) error {
 		Log:      log,
 	}
 	srv := &api.Server{
-		Library: lib, UI: ui, Version: version, Log: log, OpenFolder: platform.OpenFolder,
+		Library: lib, UI: ui, Version: version.Version, Log: log, OpenFolder: platform.OpenFolder,
 		Robot: installer, Presence: presence, Quit: stop,
 	}
 	if *catalogURL != "" {
@@ -162,7 +163,7 @@ func serve(args []string) error {
 		go quitWhenIdle(ctx, stop, presence, installer, *idleExit, log)
 	}
 
-	log.Info("Voice Pack Manager is running", "url", url, "library", lib.Root(), "version", version)
+	log.Info("Voice Pack Manager is running", "url", url, "library", lib.Root(), "version", version.Version)
 	if hasConsole && *logFile == "" {
 		fmt.Fprintf(os.Stderr, "\n  Open %s in your browser. Press Ctrl+C to quit.\n\n", url)
 	}

@@ -181,9 +181,13 @@ re-encrypting reproduces the original pack exactly.
 
 Releases are built locally; there is no CI.
 
-1. Tag the version: `git tag v0.8.0`. The scripts take the version from the
-   latest `v…` tag (commits after it give e.g. `0.8.0-2-gabc1234`), or from
-   `VERSION=0.8.0`.
+1. Set the version: `just set-version 0.9.0`. It writes the version into
+   [internal/version/version.go](internal/version/version.go) (shown in the
+   app's sidebar and by `voice-pack-manager version`), commits that and tags
+   the commit `v0.9.0`. Push both with `git push && git push origin v0.9.0`.
+   Builds made after the tag are named like `0.9.0-2-gabc1234`, and ones
+   with uncommitted changes get `-dirty`. `just version` shows what a build
+   would be called now, and `VERSION=…` overrides it.
 2. `just release` builds the UI once and the Windows and Linux archives into
    `dist/release/<YYYY-MM-DD>-<version>/` (e.g. `2026-12-17-0.8.0/`) with
    `SHA256SUMS`, and the macOS binaries into `dist/build/<version>/macos/`.

@@ -13,12 +13,10 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/johannesdeml/voice-pack-manager-for-valetudo/internal/version"
 	"github.com/johannesdeml/voice-pack-manager-for-valetudo/internal/voicepack"
 	"github.com/johannesdeml/voice-pack-manager-for-valetudo/internal/wav"
 )
-
-// version is set at build time with -ldflags "-X main.version=...".
-var version = "dev"
 
 func main() {
 	if launchedFromApp(os.Args[1:]) {
@@ -62,7 +60,7 @@ func run(args []string) error {
 		}
 		return pack(args[1], args[2])
 	case "version":
-		fmt.Println(version)
+		fmt.Println(version.Version)
 		return nil
 	case "fake-robot":
 		return fakeRobot(args[1:])
