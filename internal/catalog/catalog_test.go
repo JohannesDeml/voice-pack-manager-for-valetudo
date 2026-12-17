@@ -69,11 +69,20 @@ func TestListDownloadAndPreview(t *testing.T) {
 		got = append(got, e.Slug+":"+e.Language)
 	}
 	// Language packs by code, then voices without a language.
-	if want := "de:de,:en,fr:fr,ru:ru,special-voice:"; strings.Join(got, ",") != want {
+	if want := "de:de,en:en,fr:fr,ru:ru,special-voice:"; strings.Join(got, ",") != want {
 		t.Fatalf("entries %v, want %s", got, want)
 	}
-	if list.Entries[1].Downloadable() || !list.Entries[0].Downloadable() {
-		t.Fatal("downloadable flags wrong")
+	if !list.Entries[0].Downloadable() || list.Entries[0].Unlisted {
+		t.Fatal("German should be downloadable")
+	}
+	// English is listed without a file: it is looked for in the folder most
+	// packs are in (not example.com, where only one is).
+	en := list.Entries[1]
+	if !en.Downloadable() || !en.Unlisted || en.PackURL != srv.URL+"/package/en.pkg" || en.MD5 != "" {
+		t.Fatalf("English: %+v", en)
+	}
+	if data, err := c.Download(ctx, en); err != nil || len(data) == 0 {
+		t.Fatalf("download English: %v", err)
 	}
 
 	de, err := c.Entry(ctx, 103)

@@ -73,7 +73,7 @@
     </span>
     <span class="action">
       {#if !e.downloadable}
-        <span class="note">Built into the robot</span>
+        <span class="note">Not available</span>
       {:else if busy[e.id]}
         <span class="note"><span class="spinner" aria-hidden="true"></span>Downloading…</span>
       {:else if e.updateAvailable}

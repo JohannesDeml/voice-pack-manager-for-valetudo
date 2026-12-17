@@ -2,8 +2,10 @@
 // app offers, and downloads packs and their preview sounds from it.
 //
 // The list is a JSON file on Xiaomi's file server. Each entry names a pack
-// file (.pkg) with its MD5 checksum; a few entries have no file, because
-// those voices are built into the robot.
+// file (.pkg) with its MD5 checksum. The voices built into the robot
+// (English and the two Mandarin ones) are listed without a file, but their
+// packs are on the server next to the others, named after their "lang"
+// (package3/en.pkg); see guessPackURLs.
 package catalog
 
 import (
@@ -59,9 +61,12 @@ type Entry struct {
 	Subtitle string `json:"subtitle,omitempty"`
 	// Slug is the folder name the pack gets in the library: the pack file's
 	// name, like "de" or "feichuan". Empty if there is no pack file.
-	Slug       string `json:"slug,omitempty"`
-	PackURL    string `json:"-"`
-	MD5        string `json:"-"`
+	Slug    string `json:"slug,omitempty"`
+	PackURL string `json:"-"`
+	MD5     string `json:"-"`
+	// Unlisted is set when the catalog names no pack file and PackURL is
+	// where the pack was found for other entries like this one.
+	Unlisted   bool   `json:"-"`
 	PreviewURL string `json:"-"`
 }
 
@@ -347,6 +352,7 @@ func Parse(data []byte) ([]Entry, error) {
 		}
 		list = append(list, e)
 	}
+	guessPackURLs(list, doc.List)
 	sort.SliceStable(list, func(i, j int) bool {
 		a, b := list[i], list[j]
 		if (a.Language != "") != (b.Language != "") {
@@ -358,6 +364,46 @@ func Parse(data []byte) ([]Entry, error) {
 		return false
 	})
 	return list, nil
+}
+
+// guessPackURLs gives the entries without a pack file the address their pack
+// has: <the folder most packs are in>/<lang>.pkg. As of 2026 that is true
+// for English ("en"), Mandarin ("prc") and Taiwanese Mandarin ("tw"); the
+// catalog lists them without a file because the robot comes with them. They
+// have no checksum, but importing checks that the file is a voice pack.
+func guessPackURLs(list []Entry, raw []rawEntry) {
+	folders := map[string]int{}
+	best := ""
+	for _, e := range list {
+		if e.PackURL == "" {
+			continue
+		}
+		u, err := url.Parse(e.PackURL)
+		if err != nil {
+			continue
+		}
+		u.Path, u.RawQuery, u.Fragment = strings.TrimSuffix(path.Dir(u.Path), "/")+"/", "", ""
+		dir := u.String()
+		folders[dir]++
+		if folders[dir] > folders[best] {
+			best = dir
+		}
+	}
+	if best == "" {
+		return
+	}
+	lang := map[int]string{}
+	for _, r := range raw {
+		lang[r.ID] = r.Lang
+	}
+	for i := range list {
+		e := &list[i]
+		l := lang[e.ID]
+		if e.PackURL != "" || !langRe.MatchString(l) {
+			continue
+		}
+		e.Slug, e.PackURL, e.Unlisted = l, best+l+".pkg", true
+	}
 }
 
 func writeFile(file string, data []byte) error {

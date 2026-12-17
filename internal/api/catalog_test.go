@@ -28,7 +28,7 @@ func fakeCatalog(t *testing.T, deVersion *atomic.Int32) *httptest.Server {
 				{"voice_id":103,"version":%d,"lang":"de","voice_title":"Deutsch",
 				 "voice_pkg_url":"%[2]s/de.pkg","voice_pkg_md5":"%[3]s","voice_pre_listen":"%[2]s/de.wav"}]}`,
 				deVersion.Load(), srv.URL, hex.EncodeToString(sum[:]))
-		case "/de.pkg":
+		case "/de.pkg", "/en.pkg":
 			w.Write(pkg)
 		case "/de.wav":
 			w.Write([]byte("RIFFpreview"))
@@ -56,12 +56,15 @@ func TestCatalogDownloadAndUpdate(t *testing.T) {
 		t.Fatalf("catalog %+v", list)
 	}
 	de := list.Entries[0]
-	if de.ID != 103 || de.Name != "German" || !de.Downloadable || de.Pack != nil || list.Entries[1].Downloadable {
+	if de.ID != 103 || de.Name != "German" || !de.Downloadable || de.Pack != nil || !list.Entries[1].Downloadable {
 		t.Fatalf("entries %+v", list.Entries)
 	}
 
-	if rec := do(t, h, "POST", "/api/catalog/3/download", nil); rec.Code != http.StatusConflict {
+	// English is listed without a file, but found next to the others.
+	if rec := do(t, h, "POST", "/api/catalog/3/download", nil); rec.Code != http.StatusCreated {
 		t.Fatalf("built-in voice: %d %s", rec.Code, rec.Body)
+	} else if p := decode[packJSON](t, rec); p.Slug != "en" {
+		t.Fatalf("English pack: %+v", p)
 	}
 	rec := do(t, h, "POST", "/api/catalog/103/download", nil)
 	if rec.Code != http.StatusCreated {

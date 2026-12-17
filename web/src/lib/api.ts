@@ -61,7 +61,7 @@ export interface CatalogEntry {
   title: string;
   subtitle?: string;
   slug?: string;
-  /** False for voices built into the robot. */
+  /** False when no pack file is known for the voice. */
   downloadable: boolean;
   previewable: boolean;
   /** The official pack in the library made from this entry. */
