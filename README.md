@@ -149,7 +149,7 @@ login, `-no-voice-packs` for a robot without voice pack support).
 | `docs/icon.svg`, `docs/icon.png` | The app icon: its design and the PNG all icon files are made from |
 | `packaging/` | The macOS icon and `Info.plist` |
 | `scripts/` | Release scripts |
-| `tools/mkicon` | Makes the macOS icon `packaging/icon-macos.png` (`just icon`) and the Windows icon resources for releases from `docs/icon.png` |
+| `tools/mkicon` | Makes the UI icon `web/src/assets/icon.svg` and the macOS icon `packaging/icon-macos.png` (`just icon`), and the Windows icon resources for releases, from `docs/icon.svg` and `docs/icon.png` |
 
 ### Test data
 

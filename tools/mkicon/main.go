@@ -1,6 +1,8 @@
-// Command mkicon makes the app's icon files from the design, docs/icon.png
-// (a square PNG, edge to edge; docs/icon.svg is its source):
+// Command mkicon makes the app's icon files from the design: docs/icon.svg
+// and its export docs/icon.png (a square PNG, edge to edge).
 //
+//	go run ./tools/mkicon -web web/src/assets/icon.svg
+//	    the UI's icon (sidebar logo, favicon): the SVG without editor data
 //	go run ./tools/mkicon -macos packaging/icon-macos.png
 //	    the macOS icon: 1024 px, with the transparent margin of Apple's
 //	    icon grid, so it is as big as other apps' icons in the Dock
@@ -21,13 +23,28 @@ import (
 
 func main() {
 	src := flag.String("src", "docs/icon.png", "the icon design, a square PNG")
+	svg := flag.String("svg", "docs/icon.svg", "the icon design as SVG, for -web")
+	web := flag.String("web", "", "write the UI's SVG icon to this file")
 	macos := flag.String("macos", "", "write the macOS icon PNG to this file")
 	sysoDir := flag.String("syso", "", "write rsrc_windows_<arch>.syso files with the icon into this folder")
 	arches := flag.String("arch", "amd64,arm64", "architectures for -syso")
 	flag.Parse()
-	if *macos == "" && *sysoDir == "" {
+	if *web == "" && *macos == "" && *sysoDir == "" {
 		flag.Usage()
 		os.Exit(2)
+	}
+
+	if *web != "" {
+		src, err := os.ReadFile(*svg)
+		if err != nil {
+			log.Fatal(err)
+		}
+		if err := os.WriteFile(*web, []byte(webSVG(string(src))), 0o644); err != nil {
+			log.Fatal(err)
+		}
+		if *macos == "" && *sysoDir == "" {
+			return
+		}
 	}
 
 	icon, err := load(*src)

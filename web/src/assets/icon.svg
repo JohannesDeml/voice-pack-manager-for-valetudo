@@ -1,17 +1,64 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 135.46666 135.46666">
-  <!-- The app icon (source: docs/icon.svg), without the editor's metadata. -->
-  <g transform="translate(-30.055782,-57.471325)" fill="#0054b8">
-    <rect width="135.46666" height="135.46666" x="30.055782" y="57.471325" ry="25.922634"/>
-    <circle fill="#fff" cx="-126.05782" cy="98.587418" r="59.235973" transform="rotate(-90)"/>
-    <circle cx="-126.05782" cy="83.277397" r="15.106298" transform="rotate(-90)"/>
-    <path stroke="#0054b8" stroke-width="0.890784" stroke-linecap="round" d="M 83.277407,65.473267 V 186.64238"/>
-    <g transform="matrix(1.2843794,0,0,1.2843794,261.26861,-141.69956)" stroke="#0054b8" stroke-linecap="round" stroke-linejoin="round">
-      <rect stroke-width="0.539125" width="12.734745" height="11.441705" x="-121.21725" y="202.75131" ry="1.7159586"/>
-      <path transform="matrix(-0.66243393,0,0,-0.63675745,-177.10411,268.28946)" d="m -94.214595,102.96229 -15.626285,9.02184 V 93.940452 75.896776 l 15.626286,9.021839 z"/>
+<!-- Made from docs/icon.svg by `just icon`; change that file instead. -->
+<svg
+   width="511.99997"
+   height="511.99997"
+   viewBox="0 0 135.46666 135.46666"
+   version="1.1"
+   id="svg1"
+   xmlns="http://www.w3.org/2000/svg">
+  <g
+     id="layer1"
+     transform="translate(-30.055782,-57.471325)">
+    <rect
+       style="fill:#0054b8;fill-opacity:1;stroke-width:0.833511;stroke-linecap:round;stroke-linejoin:round"
+       id="rect1"
+       width="135.46666"
+       height="135.46666"
+       x="30.055782"
+       y="57.471325"
+       ry="25.922634" />
+    <circle
+       style="fill:#ffffff;fill-opacity:1;stroke-width:0.688295;stroke-linecap:round;stroke-linejoin:round"
+       id="path1"
+       cx="-126.05782"
+       cy="98.587418"
+       r="59.235973"
+       transform="rotate(-90)" />
+    <circle
+       style="fill:#0054b8;fill-opacity:1;stroke-width:0.953968;stroke-linecap:round;stroke-linejoin:round"
+       id="path2"
+       cx="-126.05782"
+       cy="83.277397"
+       r="15.106298"
+       transform="rotate(-90)" />
+    <path
+       style="fill:#0054b8;fill-opacity:1;stroke:#0054b8;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1"
+       d="M 83.277407,65.473267 V 186.64238"
+       id="path3" />
+    <g
+       id="g7"
+       transform="matrix(1.2843794,0,0,1.2843794,261.26861,-141.69956)">
+      <rect
+         style="fill:#0054b8;fill-opacity:1;stroke:#0054b8;stroke-width:0.539125;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1"
+         id="rect3"
+         width="12.734745"
+         height="11.441705"
+         x="-121.21725"
+         y="202.75131"
+         ry="1.7159586" />
+      <path
+         id="path4"
+         style="fill:#0054b8;stroke:#0054b8;stroke-linecap:round;stroke-linejoin:round"
+         transform="matrix(-0.66243393,0,0,-0.63675745,-177.10411,268.28946)"
+         d="m -94.214595,102.96229 -15.626285,9.02184 V 93.940452 75.896776 l 15.626286,9.021839 z" />
     </g>
-    <g fill="none" stroke="#0054b8" stroke-width="2.67235" stroke-linecap="round">
-      <path d="m 133.39376,110.22701 a 30.27034,30.27034 0 0 1 -1.18303,32.36119"/>
-      <path d="m 140.26936,106.21839 a 38.229164,38.229164 0 0 1 -1.49408,40.86976"/>
-    </g>
+    <path
+       style="fill:none;fill-opacity:1;stroke:#0054b8;stroke-width:2.67235;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1"
+       id="path7"
+       d="m 133.39376,110.22701 a 30.27034,30.27034 0 0 1 -1.18303,32.36119" />
+    <path
+       style="fill:none;fill-opacity:1;stroke:#0054b8;stroke-width:2.67235;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1"
+       id="path8"
+       d="m 140.26936,106.21839 a 38.229164,38.229164 0 0 1 -1.49408,40.86976" />
   </g>
 </svg>
