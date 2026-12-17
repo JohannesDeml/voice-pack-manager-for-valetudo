@@ -133,6 +133,10 @@ func (c *Client) do(ctx context.Context, method, path string, body, out any) err
 		}
 		return fmt.Errorf("valetudo: %s %s: %s %s", method, path, res.Status, msg)
 	}
+	if raw, ok := out.(*[]byte); ok {
+		*raw = data
+		return nil
+	}
 	if out != nil {
 		if err := json.Unmarshal(data, out); err != nil {
 			return fmt.Errorf("valetudo: unexpected answer to %s; is this a robot running Valetudo?", path)
@@ -192,6 +196,20 @@ func (c *Client) InstallVoicePack(ctx context.Context, packURL, language, hash s
 		"language": language,
 		"hash":     hash,
 	}, nil)
+}
+
+// LogTail returns the last lines of Valetudo's own log (what its web UI
+// shows under Log), at most n.
+func (c *Client) LogTail(ctx context.Context, n int) ([]string, error) {
+	var data []byte
+	if err := c.do(ctx, http.MethodGet, "/api/v2/valetudo/log/content", nil, &data); err != nil {
+		return nil, err
+	}
+	lines := strings.Split(strings.TrimRight(string(data), "\n"), "\n")
+	if len(lines) > n {
+		lines = lines[len(lines)-n:]
+	}
+	return lines, nil
 }
 
 // Locate makes the robot say where it is.

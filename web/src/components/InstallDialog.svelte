@@ -206,6 +206,12 @@
           <Icon name="alert" />
           <span><strong>{job.error}</strong>{#if job.hint}<br />{job.hint}{/if}</span>
         </div>
+        {#if job.valetudoLog?.length}
+          <details class="vlog">
+            <summary>What Valetudo logged</summary>
+            <pre>{job.valetudoLog.join('\n')}</pre>
+          </details>
+        {/if}
         <div class="modal-actions">
           <button class="btn" onclick={() => (view = 'setup')}>Robot settings</button>
           <button class="btn primary" disabled={starting} onclick={install}>Try again</button>
@@ -220,6 +226,27 @@
 </dialog>
 
 <style>
+  .vlog {
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .vlog summary {
+    cursor: pointer;
+  }
+  .vlog pre {
+    max-height: 220px;
+    margin-top: 8px;
+    padding: 10px 12px;
+    overflow: auto;
+    border-radius: 8px;
+    background: var(--ground);
+    color: var(--text-2);
+    font-family: var(--mono);
+    font-size: 11.5px;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
   dialog.install {
     width: min(520px, calc(100vw - 32px));
   }

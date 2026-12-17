@@ -114,6 +114,8 @@ export interface InstallJob {
   failedIn?: InstallPhase;
   error?: string;
   hint?: string;
+  /** The end of Valetudo's own log after a failure. */
+  valetudoLog?: string[];
   url?: string;
   size: number;
   started: string;

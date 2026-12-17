@@ -74,6 +74,10 @@ func (f *Fake) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v2/robot", func(w http.ResponseWriter, r *http.Request) {
 		fakeJSON(w, RobotInfo{Manufacturer: or(f.Manufacturer, "Roborock"), ModelName: or(f.Model, "S5 (pretend)")})
 	})
+	mux.HandleFunc("GET /api/v2/valetudo/log/content", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/plain")
+		w.Write([]byte("[2026-12-17T12:00:00.000Z] [INFO] Fake robot started\n[2026-12-17T12:00:01.000Z] [INFO] Voice pack requested\n"))
+	})
 	mux.HandleFunc("GET /api/v2/valetudo/version", func(w http.ResponseWriter, r *http.Request) {
 		fakeJSON(w, map[string]string{"release": "2099.01.0-fake", "commit": "fake"})
 	})

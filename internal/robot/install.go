@@ -51,6 +51,9 @@ type Job struct {
 	// Error and Hint explain a failure: what happened and what to try.
 	Error string `json:"error,omitempty"`
 	Hint  string `json:"hint,omitempty"`
+	// ValetudoLog is the end of Valetudo's own log after a failure, which
+	// may say why the robot didn't take the pack.
+	ValetudoLog []string `json:"valetudoLog,omitempty"`
 	// URL is where the robot downloads the pack from.
 	URL      string    `json:"url,omitempty"`
 	Size     int64     `json:"size"`
@@ -145,6 +148,22 @@ func (in *Installer) Start(ref library.Ref) (*Job, error) {
 	return &j, nil
 }
 
+// valetudoLog fetches the end of Valetudo's log, and writes it to ours.
+func (in *Installer) valetudoLog(client *valetudo.Client) []string {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	lines, err := client.LogTail(ctx, 30)
+	if in.Log != nil {
+		if err != nil {
+			in.Log.Warn("could not read Valetudo's log", "err", err)
+		}
+		for _, l := range lines {
+			in.Log.Info("valetudo log", "line", l)
+		}
+	}
+	return lines
+}
+
 // failure is an error with a hint for the user.
 type failure struct{ msg, hint string }
 
@@ -155,7 +174,12 @@ func (in *Installer) run(p *library.Pack, client *valetudo.Client) {
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	err := in.install(ctx, p, client)
+	var vlog []string
+	if err != nil && !errors.Is(err, valetudo.ErrUnauthorized) {
+		vlog = in.valetudoLog(client)
+	}
 	in.update(func(j *Job) {
+		j.ValetudoLog = vlog
 		j.Finished = time.Now()
 		if err == nil {
 			j.Phase, j.Progress = Done, 1
@@ -229,9 +253,13 @@ func (in *Installer) install(ctx context.Context, p *library.Pack, client *valet
 	defer srv.close()
 	in.update(func(j *Job) { j.URL = srv.url })
 
-	if err := client.InstallVoicePack(ctx, srv.url, language(in.Library, p), hash); err != nil {
+	lang := language(in.Library, p)
+	in.logInfo("asking the robot to install", "pack", p.Ref, "url", srv.url, "language", lang,
+		"md5", hash, "bytes", len(data), "status", status.Operation.Type)
+	if err := client.InstallVoicePack(ctx, srv.url, lang, hash); err != nil {
 		return err
 	}
+	in.logInfo("Valetudo accepted the install request")
 	in.update(func(j *Job) { j.Phase = Waiting })
 	put := time.Now()
 	before := status.Operation
@@ -246,6 +274,7 @@ func (in *Installer) install(ctx context.Context, p *library.Pack, client *valet
 	waitForFetch := or(in.WaitForFetch, 60*time.Second)
 	started := time.Now()
 	sawWork, idleCount, fullCount := false, 0, 0
+	lastSeen := ""
 	tick := time.NewTicker(poll)
 	defer tick.Stop()
 	for {
@@ -266,6 +295,12 @@ func (in *Installer) install(ctx context.Context, p *library.Pack, client *valet
 		}
 		served, fetched := srv.progress()
 		op := status.Operation
+		if seen := fmt.Sprintf("%s %v", op.Type, progressText(op.Progress)); seen != lastSeen {
+			lastSeen = seen
+			in.logInfo("robot status", "operation", op.Type, "progress", progressText(op.Progress),
+				"language", status.CurrentLanguage,
+				"served", served, "seconds", int(time.Since(put).Seconds()))
+		}
 		if served == 0 && time.Since(put) < settle && (op.Type == before.Type || op.Type == valetudo.Failed) {
 			continue
 		}
@@ -322,19 +357,39 @@ func (in *Installer) install(ctx context.Context, p *library.Pack, client *valet
 	}
 }
 
-// language returns the language code to send with a pack: the pack's own or
-// that of the pack it was made from. Roborock robots ignore it; "va" is what
-// Valetudo's docs suggest for custom packs.
-func language(lib *library.Library, p *library.Pack) string {
-	if p.Language != "" {
-		return p.Language
+func (in *Installer) logInfo(msg string, args ...any) {
+	if in.Log != nil {
+		in.Log.Info(msg, args...)
 	}
-	if p.Base != nil {
-		if b, err := lib.Get(*p.Base); err == nil && b.Language != "" {
-			return b.Language
+}
+
+func progressText(p *float64) string {
+	if p == nil {
+		return "-"
+	}
+	return fmt.Sprintf("%.0f%%", *p)
+}
+
+// builtInLanguages are the voices robots come with. Asked to install a pack
+// with one of these languages, a robot may switch to its built-in voice
+// instead of downloading the pack (seen with English on a Roborock: it never
+// fetched the pack), so such packs are sent as custom ones.
+var builtInLanguages = map[string]bool{"en": true, "prc": true, "tw": true, "zh": true}
+
+// language returns the language code to send with a pack: the pack's own or
+// that of the pack it was made from, or "va", which Valetudo's docs suggest
+// for custom packs, for none or a built-in one.
+func language(lib *library.Library, p *library.Pack) string {
+	lang := p.Language
+	if lang == "" && p.Base != nil {
+		if b, err := lib.Get(*p.Base); err == nil {
+			lang = b.Language
 		}
 	}
-	return "va"
+	if lang == "" || builtInLanguages[lang] {
+		return "va"
+	}
+	return lang
 }
 
 // hintFor suggests what to do about an error talking to the robot.

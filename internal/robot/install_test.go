@@ -142,6 +142,10 @@ func TestInstallFailures(t *testing.T) {
 		if j.Phase != Failed || !strings.Contains(j.Hint, "firewall") {
 			t.Fatalf("%+v", j)
 		}
+		// Valetudo's log comes along, to tell why.
+		if len(j.ValetudoLog) != 2 || !strings.Contains(j.ValetudoLog[1], "Voice pack requested") {
+			t.Fatalf("Valetudo's log: %q", j.ValetudoLog)
+		}
 	})
 	t.Run("unreachable", func(t *testing.T) {
 		in, ref := setup(t, http.NotFoundHandler(), Settings{Address: "http://127.0.0.1:1"})
@@ -221,5 +225,27 @@ func TestInstallOnRobotStuckAt100(t *testing.T) {
 	}
 	if n := len(fake.Installs()); n != 2 {
 		t.Fatalf("%d installs", n)
+	}
+}
+
+// Packs in a language the robot has built in go as custom packs ("va"):
+// asked for "en", a Roborock didn't download the pack at all.
+func TestInstallBuiltInLanguageAsCustom(t *testing.T) {
+	fake := &valetudo.Fake{Step: time.Millisecond}
+	in, _ := setup(t, fake.Handler(), Settings{})
+	data, err := os.ReadFile("../voicepack/testdata/dummy.pkg")
+	if err != nil {
+		t.Fatal(err)
+	}
+	en, err := in.Library.Import(bytes.NewReader(data), library.ImportOptions{Kind: library.Official, Language: "en"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	in.Start(en.Ref)
+	if j := wait(t, in); j.Phase != Done {
+		t.Fatalf("%+v", j)
+	}
+	if got := fake.Installs(); len(got) != 1 || got[0].Language != "va" {
+		t.Fatalf("installs %+v", got)
 	}
 }
