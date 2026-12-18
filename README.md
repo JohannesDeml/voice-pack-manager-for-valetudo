@@ -4,8 +4,11 @@
 
 *An easy way to create, modify and install voice packs for your friendly vacuum robot!*
 
-This is an independent project and is not affiliated with or endorsed by the
-Valetudo project, Roborock or Xiaomi.
+> [!NOTE]
+> This project is vibe-coded: it was written almost entirely by an AI coding
+> assistant (Claude Code), steered and tested by a human. It has automated
+> tests and has been tried on a real robot, but expect rough edges and
+> please report any issues you find.
 
 ## Compatibility
 
@@ -218,6 +221,9 @@ The Windows program is not signed, so Windows SmartScreen warns on first
 start (see "Download and install").
 
 ## License
+
+This is an independent project and is not affiliated with or endorsed by the
+Valetudo project, Roborock or Xiaomi.
 
 MIT, see [LICENSE](LICENSE). The program contains third-party software
 under its own licenses, listed in
