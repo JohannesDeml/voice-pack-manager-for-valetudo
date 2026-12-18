@@ -51,6 +51,7 @@ if [ -z "$in" ]; then
 	in="$(build_dir "$version")/macos"
 	echo "==> Building the UI and the macOS binaries"
 	(cd web && { [ -d node_modules/.bin ] || npm ci; } && npm run build)
+	go run ./tools/notices -check
 	mkdir -p "$in"
 	for arch in arm64 amd64; do
 		CGO_ENABLED=0 GOOS=darwin GOARCH=$arch go build -trimpath \
@@ -86,6 +87,7 @@ for size in 16 32 128 256 512; do
 done
 iconutil -c icns "$iconset" -o "$app/Contents/Resources/AppIcon.icns"
 cp LICENSE "$app/Contents/Resources/LICENSE.txt"
+cp THIRD_PARTY_NOTICES.txt "$app/Contents/Resources/"
 
 if [ "${SKIP_SIGN:-}" = 1 ]; then
 	echo "==> Ad-hoc signing (SKIP_SIGN=1)"

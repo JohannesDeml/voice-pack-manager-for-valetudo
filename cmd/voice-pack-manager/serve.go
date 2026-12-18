@@ -17,6 +17,7 @@ import (
 	"syscall"
 	"time"
 
+	voicepackmanager "github.com/johannesdeml/voice-pack-manager-for-valetudo"
 	"github.com/johannesdeml/voice-pack-manager-for-valetudo/internal/api"
 	"github.com/johannesdeml/voice-pack-manager-for-valetudo/internal/catalog"
 	"github.com/johannesdeml/voice-pack-manager-for-valetudo/internal/library"
@@ -140,7 +141,7 @@ func serve(args []string) error {
 		Log:      log,
 	}
 	srv := &api.Server{
-		Library: lib, UI: ui, Version: version.Version, Log: log, OpenFolder: platform.OpenFolder,
+		Library: lib, UI: ui, Version: version.Version, Licenses: voicepackmanager.Licenses(), Log: log, OpenFolder: platform.OpenFolder,
 		Robot: installer, Presence: presence, Quit: stop,
 	}
 	if *catalogURL != "" {

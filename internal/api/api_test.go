@@ -241,3 +241,14 @@ func TestRemixReplaceRevertExport(t *testing.T) {
 func wavBytes(rate int) []byte {
 	return wav.EncodeMono16(make([]int16, 1000), rate)
 }
+
+func TestLicenses(t *testing.T) {
+	h := (&Server{Licenses: "MIT License\nSvelte (MIT)"}).Handler()
+	rec := do(t, h, "GET", "/api/licenses", nil)
+	if rec.Code != http.StatusOK || !strings.HasPrefix(rec.Header().Get("Content-Type"), "text/plain") || !strings.Contains(rec.Body.String(), "Svelte") {
+		t.Fatalf("got %d %q: %q", rec.Code, rec.Header().Get("Content-Type"), rec.Body.String())
+	}
+	if rec := do(t, (&Server{}).Handler(), "GET", "/api/licenses", nil); rec.Code != http.StatusNotFound {
+		t.Fatalf("without texts: got %d", rec.Code)
+	}
+}

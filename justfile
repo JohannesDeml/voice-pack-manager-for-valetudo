@@ -26,6 +26,7 @@ fake-robot *args:
 test: _node_modules
     go vet ./...
     go test ./...
+    go run ./tools/notices -check
     cd web && npm run check && npm test
 
 # Build the UI and a binary with it built in, into dist/
@@ -61,6 +62,10 @@ release:
 # On a Mac: build, sign and notarize the macOS app as a .dmg (see the script for setup)
 release-macos *folder:
     scripts/macos-release.sh {{folder}}
+
+# Rewrite THIRD_PARTY_NOTICES.txt after changing dependencies (or Go)
+notices: _node_modules
+    go run ./tools/notices
 
 # Remake the app's icons after changing docs/icon.svg (and exporting docs/icon.png)
 icon:

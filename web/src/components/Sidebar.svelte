@@ -63,14 +63,15 @@
     {/if}
   </div>
 
-  {#if library.version || library.canQuit}
-    <div class="footer">
+  <div class="footer">
+    <span class="meta">
       {#if library.version}<span class="version" title="Voice Pack Manager {library.version}">Version {library.version}</span>{/if}
-      {#if library.canQuit}
-        <button class="quit" onclick={onQuit}><Icon name="power" size={16} />Quit app</button>
-      {/if}
-    </div>
-  {/if}
+      <a class="licenses" href="/api/licenses" target="_blank" rel="noopener">Licenses</a>
+    </span>
+    {#if library.canQuit}
+      <button class="quit" onclick={onQuit}><Icon name="power" size={16} />Quit app</button>
+    {/if}
+  </div>
 </nav>
 
 {#if confirmQuit}
@@ -256,14 +257,28 @@
     background: var(--navy-2);
     color: #fff;
   }
-  .version {
+  .meta {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
     max-width: 100%;
     padding: 0 12px;
+    box-sizing: border-box;
     font-size: 12px;
     color: var(--side-muted);
+  }
+  .version {
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  .licenses {
+    flex: none;
+    color: inherit;
+  }
+  .licenses:hover {
+    color: #fff;
   }
   .path {
     font-size: 12px;

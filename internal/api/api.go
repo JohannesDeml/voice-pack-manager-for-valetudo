@@ -37,7 +37,10 @@ type Server struct {
 	// UI is the built web UI; nil serves a hint page instead.
 	UI      fs.FS
 	Version string
-	Log     *slog.Logger
+	// Licenses is the text GET /api/licenses shows: the program's license
+	// and those of the third-party software in it.
+	Licenses string
+	Log      *slog.Logger
 	// OpenFolder shows a folder in the file manager (platform.OpenFolder).
 	OpenFolder func(path string) error
 	// Catalog lists and downloads official packs; nil turns that off.
@@ -58,6 +61,7 @@ const AppID = "voice-pack-manager"
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/info", s.info)
+	mux.HandleFunc("GET /api/licenses", s.licenses)
 	mux.HandleFunc("POST /api/heartbeat", s.heartbeat)
 	mux.HandleFunc("POST /api/bye", s.bye)
 	mux.HandleFunc("POST /api/quit", s.quit)
@@ -137,6 +141,16 @@ type InfoJSON struct {
 
 func (s *Server) info(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, InfoJSON{App: AppID, Version: s.Version, DataDir: s.Library.Root(), CanQuit: s.Quit != nil})
+}
+
+// licenses shows the license texts as a plain page, opened in its own tab.
+func (s *Server) licenses(w http.ResponseWriter, r *http.Request) {
+	if s.Licenses == "" {
+		writeError(w, http.StatusNotFound, "no license texts in this build")
+		return
+	}
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	io.WriteString(w, s.Licenses)
 }
 
 type packJSON struct {

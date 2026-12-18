@@ -122,6 +122,7 @@ just dev          # app with hot reload at http://localhost:5173
 just fake-robot   # a pretend robot at 127.0.0.1:8090, to try installing
 just test         # Go tests, Svelte type check, frontend tests
 just build        # dist/voice-pack-manager with the UI built in
+just notices      # rewrite THIRD_PARTY_NOTICES.txt after changing dependencies
 ```
 
 `just dev` runs the Go server on port 8737 with a separate library and
@@ -151,6 +152,7 @@ login, `-no-voice-packs` for a robot without voice pack support).
 | `docs/icon.svg`, `docs/icon.png` | The app icon: its design and the PNG all icon files are made from |
 | `packaging/` | The macOS icon and `Info.plist` |
 | `scripts/` | Release scripts |
+| `tools/notices` | Writes `THIRD_PARTY_NOTICES.txt`, the licenses of the third-party code built into the program (Go, and in the UI Svelte, clsx and a Vite helper); `notices.go` builds it into the app, which shows it under **Licenses** |
 | `tools/mkicon` | Makes the UI icon `web/src/assets/icon.svg` and the macOS icon `packaging/icon-macos.png` (`just icon`), and the Windows icon resources for releases, from `docs/icon.svg` and `docs/icon.png` |
 
 ### Test data
@@ -196,7 +198,8 @@ Releases are built locally; there is no CI.
 2. `just release` builds the UI once and the Windows and Linux archives into
    `dist/release/<YYYY-MM-DD>-<version>/` (e.g. `2026-12-17-0.8.0/`) with
    `SHA256SUMS`, and the macOS binaries into `dist/build/<version>/macos/`.
-   It runs on Linux or macOS. Rebuilding a version reuses its folder.
+   It runs on Linux or macOS. Rebuilding a version reuses its folder. It
+   stops if `THIRD_PARTY_NOTICES.txt` is out of date (run `just notices`).
 3. On the Mac, `just release-macos` builds the macOS binaries itself (or give
    it `dist/build/<version>/macos`), makes the universal app (Apple Silicon
    and Intel), signs it with your Developer ID certificate (hardened
@@ -216,4 +219,7 @@ start (see "Download and install").
 
 ## License
 
-MIT, see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE). The program contains third-party software
+under its own licenses, listed in
+[THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt) and in the app under
+**Licenses**.

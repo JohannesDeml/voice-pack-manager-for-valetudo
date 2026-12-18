@@ -25,6 +25,7 @@ ldflags="-s -w -X $version_var=$version"
 
 echo "==> Building the UI"
 (cd web && { [ -d node_modules/.bin ] || npm ci; } && npm run build)
+go run ./tools/notices -check
 
 # Rebuilding a version replaces its files but keeps a .dmg made earlier.
 mkdir -p "$out" "$macos"
@@ -48,6 +49,8 @@ Your packs are saved in the folder .voicepacks in your home folder.
 
 This is an independent project and is not affiliated with or endorsed by
 the Valetudo project, Roborock or Xiaomi. MIT License, see LICENSE.txt.
+The licenses of the third-party software in it are in
+THIRD_PARTY_NOTICES.txt, and in the app under "Licenses".
 TXT
 }
 
@@ -68,6 +71,7 @@ for arch in amd64 arm64; do
 	build windows "$arch" "$dir/Voice Pack Manager.exe" "-H=windowsgui"
 	readme | crlf >"$dir/README.txt"
 	crlf <LICENSE >"$dir/LICENSE.txt"
+	crlf <THIRD_PARTY_NOTICES.txt >"$dir/THIRD_PARTY_NOTICES.txt"
 	(cd "$dir" && zip -q -X "$OLDPWD/$out/Voice-Pack-Manager-$version-windows-$name.zip" ./*)
 
 	# Linux
@@ -76,6 +80,7 @@ for arch in amd64 arm64; do
 	build linux "$arch" "$dir/voice-pack-manager"
 	readme >"$dir/README.txt"
 	cp LICENSE "$dir/LICENSE.txt"
+	cp THIRD_PARTY_NOTICES.txt "$dir/"
 	tar -C "$(dirname "$dir")" -czf "$out/voice-pack-manager-$version-linux-$name.tar.gz" "$(basename "$dir")"
 
 	# macOS: signed and packed on a Mac by scripts/macos-release.sh.
