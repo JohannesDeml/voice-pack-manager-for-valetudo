@@ -1,30 +1,32 @@
-<img src="docs/icon.png" alt="" width="96" align="right">
-
 # Voice Pack Manager for Valetudo
 
-An easy way to create, modify and install voice packs for your friendly vacuum robot!
+![Preview of the UI](./docs/preview.png)
+
+*An easy way to create, modify and install voice packs for your friendly vacuum robot!*
 
 This is an independent project and is not affiliated with or endorsed by the
 Valetudo project, Roborock or Xiaomi.
 
+## Compatibility
+
+| Brand         | Compatible                                               |
+| ------------- | -------------------------------------------------------- |
+| Roborock      | ✅ (Built for the S5, but should work for others as well) |
+| Dreame / MOVA | ❌ (Not yet, but maybe added in the future)               |
+| All others    | ❌ Not planned                                            |
+
 ## Features
 
 - **One download, nothing to install.** A single program for Windows, macOS
-  and Linux. No ffmpeg, ccrypt or Python needed: encryption, packing and
-  audio conversion are built in.
+  and Linux, no external dependencies.
 - **Official packs.** Download the voices of the Roborock app (German,
   French, Spanish, and many more), with a preview to listen to first. A
   newer version in the catalog shows up as an update.
-- **Library of voice packs.** Import `.pkg` files from others too, and keep
-  everything on disk in a plain folder (`~/.voicepacks` by
-  default), so nothing gets lost when the app is closed.
-- **Remixes.** Official packs stay untouched; remix one to get your own
-  editable copy with its own name. Rename, duplicate, export or delete it.
-- **Listen to every sound** with readable titles and categories
-  ("Cleaning finished" instead of `clean_finish.wav`).
-- **Replace sounds** by dragging in audio files (WAV, MP3, M4A, …). Files
-  named like a sound replace it directly.
-- **Record with the microphone**: start, stop, cut the start and end, done.
+- **Create your own packs.** Take any pack as a basis for your own.
+  Everything stays on disk in a plain folder (`~/.voicepacks` by default),
+  so nothing gets lost when the app is closed.
+- **Listen to and replace sounds.** Quickly check what the original says,
+  then record your own or drag and drop an audio file to replace it.
 - **Automatic conversion** to exactly the format of the original sound
   (sample rate, mono, 16 bit), with loudness matched to the original.
 - **Install with one click.** The app serves the pack in your home network
